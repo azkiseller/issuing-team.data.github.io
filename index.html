@@ -1826,6 +1826,85 @@ body.with-sidebar[data-view="slides"] main { max-width: none; }
   .side-group-title { padding-bottom: 2px; }
 }
 
+/* شاخص‌ها: ثبت روزانه‌ی OCT و Same Shift */
+.kd-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 14px; }
+.kd-cards .value small { font-size: 13px; font-weight: 600; }
+.kd-sub { font-size: 11.5px; opacity: .85; margin-top: 4px; }
+table.kd-table { min-width: 560px; }
+table.kd-table th, table.kd-table td { text-align: center; vertical-align: middle; padding-top: 6px; padding-bottom: 6px; }
+table.kd-table th.kd-sh { background: var(--accent-soft); color: var(--accent-strong); }
+.kd-date { font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.kd-wd { color: var(--ink-faint); font-size: 12px; white-space: nowrap; }
+.kd-in { width: 86px; text-align: center; font: 700 13px var(--font); color: var(--ink); background: transparent; border: 1px solid transparent; border-radius: 8px; padding: 5px 6px; }
+.kd-in:hover:not(:disabled) { border-color: var(--line); background: var(--surface-tint); }
+.kd-in:focus { outline: none; border-color: var(--accent); background: var(--surface); box-shadow: 0 0 0 3px var(--accent-soft); }
+.kd-in:disabled { opacity: .35; cursor: not-allowed; }
+td.kd-c.ss-hi, td.ss-hi { background: rgba(31,169,113,.28); }
+td.kd-c.ss-mid, td.ss-mid { background: rgba(31,169,113,.14); }
+td.kd-c.ss-lo, td.ss-lo { background: rgba(224,138,23,.16); }
+tr.kd-today td { box-shadow: inset 0 2px 0 var(--accent), inset 0 -2px 0 var(--accent); }
+tr.kd-week td { font-weight: 800; background: var(--surface-tint); border-bottom: 2px solid var(--line); font-size: 12.5px; }
+tr.kd-week td small { display: block; font-weight: 600; color: var(--ink-soft); margin-top: 2px; }
+tr.kd-saved .kd-in { transition: background .6s; }
+#tab-kpi > .pm-tabs { margin-top: 0; }
+.kd-locked { margin-bottom: 10px; }
+
+/* زیرمنوی «شاخص‌های عملکرد» */
+.side-sub { display: none; flex-direction: column; gap: 2px; margin: 2px 0 4px; padding-inline-start: 18px; position: relative; }
+.side-sub::before { content: ''; position: absolute; inset-inline-start: 22px; top: 4px; bottom: 4px; width: 2px; border-radius: 2px; background: var(--side-edge, var(--line)); }
+body[data-navgroup="team"] .side-sub[data-sub-of="team"]:not([hidden]),
+body[data-navgroup="pay"] .side-sub[data-sub-of="pay"]:not([hidden]),
+body[data-navgroup="kpi"] .side-sub[data-sub-of="kpi"]:not([hidden]) { display: flex; }
+.side-sub[hidden] { display: none !important; }
+.side-sublink { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 34px; padding: 0 12px 0 10px; margin-inline-start: 10px; width: calc(100% - 10px);
+  border: 0; border-radius: 10px; background: none; cursor: pointer; font: 600 12.5px var(--font); color: var(--ink-soft); text-align: right; }
+.side-sublink svg { width: 16px; height: 16px; flex-shrink: 0; }
+.side-sublink:hover { background: var(--side-chip, var(--accent-soft)); color: var(--ink); }
+.side-sublink[aria-current] { color: var(--accent-strong); background: var(--accent-soft); }
+.side-sublink:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (min-width: 901px) {
+  body.side-collapsed .side-sub { padding: 0; align-items: center; }
+  body.side-collapsed .side-sub::before { display: none; }
+  body.side-collapsed .side-sublink { width: 38px; min-height: 32px; margin: 0; padding: 0; justify-content: center; }
+  body.side-collapsed .side-sublink span { display: none; }
+}
+td.kd-day { white-space: nowrap; text-align: right !important; padding-inline: 14px; }
+td.kd-day b { font-weight: 700; }
+td.kd-day small { display: block; font-size: 11px; color: var(--ink-faint); font-variant-numeric: tabular-nums; margin-top: 1px; }
+.kd-today-tag { display: inline-block; margin-inline-start: 6px; padding: 0 8px; border-radius: 999px; font-size: 10.5px; font-weight: 700; color: #fff; background: linear-gradient(135deg, var(--accent), var(--accent-deep)); vertical-align: 1px; }
+.kd-now { display: inline-block; margin-inline-start: 10px; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; color: var(--accent-strong); background: var(--accent-soft); }
+
+/* سرتیتر گروه منو: فلش باز / بسته */
+.side-caret { margin-inline-start: auto; display: flex; opacity: .55; transition: transform .2s; }
+.side-caret svg { width: 14px !important; height: 14px !important; }
+.side-link[aria-current] .side-caret { transform: rotate(-90deg); opacity: .9; }
+@media (min-width: 901px) { body.side-collapsed .side-caret { display: none; } }
+
+/* منوی کناری به اندازه‌ی محتوا (نه تا پایین صفحه)، و نوار بالا چسبیده به آن: یک تکه با گوشه‌ی هلالی داخلی */
+:root { --join-bg: rgba(250,252,255,.80); --join-edge: rgba(255,255,255,.85); }
+html[data-theme="dark"] { --join-bg: rgba(15,23,46,.88); --join-edge: rgba(255,255,255,.08); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --join-bg: rgba(15,23,46,.88); --join-edge: rgba(255,255,255,.08); } }
+@media (min-width: 901px) {
+  body.with-sidebar .sidebar {
+    height: auto; max-height: calc(100vh - 24px); align-self: start;
+    background: var(--join-bg); border: 0; box-shadow: 0 24px 50px -30px rgba(22,86,245,.45);
+    border-start-end-radius: 0;
+  }
+  html[data-theme="dark"] body.with-sidebar .sidebar { box-shadow: 0 24px 50px -30px rgba(0,0,0,.8); }
+  body.with-sidebar .side-nav { flex: 0 0 auto; }
+  body.with-sidebar .topbar-wrap { padding-inline-start: 0; }
+  body.with-sidebar header.topbar {
+    position: relative; background: var(--join-bg); border: 0; box-shadow: none;
+    border-start-start-radius: 0; border-end-start-radius: 0;
+  }
+  /* گوشه‌ی هلالی داخلی: زیر نوار بالا، کنار منو؛ هم‌رنگ هر دو */
+  body.with-sidebar header.topbar::after {
+    content: ''; position: absolute; top: 100%; inset-inline-start: 0; width: 22px; height: 22px; pointer-events: none;
+    background: var(--join-bg);
+    -webkit-mask: radial-gradient(circle at 0 100%, transparent 21.5px, #000 22px); mask: radial-gradient(circle at 0 100%, transparent 21.5px, #000 22px);
+  }
+}
+
 </style>
 </head>
 <body>
@@ -2352,6 +2431,7 @@ window.APP_CONFIG = Object.freeze({
     kpi: '<path d="M4 18a8 8 0 1 1 16 0"/><path d="M12 18l4-5"/>',
     manage: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5 1.3 0 2.5.3 3.5.9"/><circle cx="18" cy="17" r="2.2"/><path d="M18 12.6v1.6M18 19.8v1.6M14.2 17h1.6M20.2 17h1.6M15.3 14.3l1.1 1.1M19.6 18.6l1.1 1.1M15.3 19.7l1.1-1.1M19.6 15.4l1.1-1.1"/>',
     tbugs: '<rect x="5" y="3.5" width="14" height="18" rx="2"/><path d="M9 3.5V2.5h6v1M8.5 9h7M8.5 13h7M8.5 17h4"/>',
+    pay: '<path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H18v3"/><path d="M4 7.5v10A2.5 2.5 0 0 0 6.5 20H20V8H6.5A2.5 2.5 0 0 1 4 5.5"/><path d="M16 14h.01"/>',
     slides: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M12 16v4M8 20h8M10 8.5v4l3.5-2z"/>',
     msgs: '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.5 4v-4h0A1.5 1.5 0 0 1 4 14.5z"/><path d="M8.5 8h7M8.5 11.5h4.5"/>',
     days: '<rect x="3" y="4.5" width="18" height="16" rx="2"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4M7.5 13.5h2M11 13.5h2M14.5 13.5h2M7.5 17h2M11 17h2"/>',
@@ -2362,14 +2442,47 @@ window.APP_CONFIG = Object.freeze({
     { id: 'team', label: 'تیم من', notFor: ['operator'], labels: { training: 'کارشناسان' } },
     { id: 'companies', label: 'شرکت‌ها', notFor: ['training'] },
     { id: 'perf', label: 'عملکرد تیم', notFor: ['operator', 'training'] },
-    { id: 'bugs', label: 'ثبت باگ', only: ['team_lead', 'operator'], labels: { operator: 'باگ‌های من' } },
-    { id: 'tbugs', label: 'باگ‌های ثبت‌شده', only: ['training', 'supervisor'] },
+    { id: 'bugs', label: 'ثبت باگ', only: ['team_lead', 'operator'], labels: { operator: 'باگ‌های من', team_lead: 'باگ‌ها' } },
+    { id: 'tbugs', label: 'باگ‌های ثبت‌شده', only: ['training', 'supervisor'], labels: { supervisor: 'باگ‌ها' } },
     { id: 'manage', label: 'مدیریت تیم', only: ['team_lead', 'supervisor', 'training'] },
     { id: 'days', label: 'کارکرد روزانه', only: ['operator'] },
     { id: 'msgs', label: 'پیام آماده', only: ['operator', 'team_lead', 'supervisor'] },
     { id: 'slides', label: 'اسلایدساز', only: ['team_lead', 'supervisor'] },
     { id: 'kpi', label: 'شاخص‌های عملکرد', only: ['team_lead', 'supervisor'], needsData: true },
   ];
+  // زیربخش‌های «شاخص‌های عملکرد» در منوی کناری
+  const KPI_SUBS = [
+    { id: 'main', label: 'شاخص‌ها و مبلغ', icon: '<circle cx="12" cy="12" r="8.5"/><path d="M14.8 9.2c-.5-.9-1.5-1.4-2.8-1.4-1.6 0-2.7.8-2.7 2s1 1.7 2.7 2.1c1.7.4 2.8 1 2.8 2.3s-1.2 2.1-2.8 2.1c-1.4 0-2.5-.6-3-1.6M12 6.2v1.6M12 16.3v1.5"/>' },
+    { id: 'daily', label: 'ثبت روزانه', icon: '<rect x="3.5" y="4.5" width="17" height="16" rx="2"/><path d="M3.5 9.5h17M8 2.5v4M16 2.5v4M8.5 14.5l2 2 4-4"/>' },
+  ];
+  // سرگروه و سرپرست: بخش‌ها در چند گروه با زیرمجموعه (گروه = سرتیتر؛ با رفتن به یکی از زیرمجموعه‌ها باز می‌شود)
+  const NAV_GROUPS = [
+    { key: 'team', label: 'تیم من', page: 'team', icon: 'team', items: ['overview', 'companies', 'manage'] },
+    { key: 'pay', label: 'حقوق فریلنسر', page: 'perf', icon: 'pay', items: ['perf', 'bugs', 'tbugs'] },
+    { key: 'kpi', label: 'شاخص‌های عملکرد', page: 'kpi', icon: 'kpi', kpi: true },
+    { key: 'slides', label: 'اسلایدساز', page: 'slides', icon: 'slides' },
+    { key: 'msgs', label: 'پیام آماده', page: 'msgs', icon: 'msgs' },
+  ];
+  const usesNavGroups = (role) => role === 'team_lead' || SUPERVISOR_ROLES.includes(role);
+  const navGroupOf = (pageId) => {
+    const g = NAV_GROUPS.find((x) => x.page === pageId || (x.items || []).includes(pageId));
+    return g ? g.key : '';
+  };
+  function sideNavHtml() {
+    const has = (id) => state.sidePages.some((p) => p.id === id);
+    const label = (id) => (state.sidePages.find((p) => p.id === id) || {}).label || '';
+    if (!usesNavGroups(state.profile.role)) {
+      return state.sidePages.map((p) => `<button type="button" class="side-link" data-go="${p.id}" title="${esc(p.label)}"${p.needsData ? ' hidden' : ''}>${sideIcon(SIDE_ICONS[p.id])}<span>${esc(p.label)}</span></button>`).join('');
+    }
+    return NAV_GROUPS.filter((g) => has(g.page)).map((g) => {
+      const pg = state.sidePages.find((p) => p.id === g.page);
+      const head = `<button type="button" class="side-link" data-go="${g.page}" data-gkey="${g.key}" title="${esc(g.label)}"${pg.needsData ? ' hidden' : ''}>${sideIcon(SIDE_ICONS[g.icon])}<span>${esc(g.label)}</span>${g.items || g.kpi ? `<i class="side-caret" aria-hidden="true">${sideIcon('<path d="M15 6l-6 6 6 6"/>')}</i>` : ''}</button>`;
+      let subs = '';
+      if (g.kpi) subs = KPI_SUBS.map((x) => `<button type="button" class="side-sublink" data-kpisub="${x.id}" title="${esc(x.label)}">${sideIcon(x.icon)}<span>${esc(x.label)}</span></button>`).join('');
+      else if (g.items) subs = g.items.filter(has).map((id) => `<button type="button" class="side-sublink" data-go="${id}" title="${esc(label(id))}">${sideIcon(SIDE_ICONS[id])}<span>${esc(label(id))}</span></button>`).join('');
+      return head + (subs ? `<div class="side-sub" data-sub-of="${g.key}"${g.kpi ? ' id="side-sub-kpi"' : ''}${pg.needsData ? ' hidden' : ''}>${subs}</div>` : '');
+    }).join('');
+  }
   const sidePagesFor = (role) => SIDE_PAGES.filter((p) => (!p.only || p.only.includes(role)) && !(p.notFor || []).includes(role))
     .map((p) => (p.labels && p.labels[role] ? Object.assign({}, p, { label: p.labels[role] }) : p));
   const sideIcon = (name) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${name}</svg>`;
@@ -2396,7 +2509,7 @@ window.APP_CONFIG = Object.freeze({
       </div>
       <nav class="side-nav" aria-label="بخش‌ها">
         <div class="side-group-title">ازکی سلر</div>
-        ${state.sidePages.map((p) => `<button type="button" class="side-link" data-go="${p.id}" title="${esc(p.label)}"${p.needsData ? ' hidden' : ''}>${sideIcon(SIDE_ICONS[p.id])}<span>${esc(p.label)}</span></button>`).join('')}
+        ${sideNavHtml()}
       </nav>`;
     const scrim = document.createElement('div');
     scrim.className = 'side-scrim';
@@ -2464,6 +2577,14 @@ window.APP_CONFIG = Object.freeze({
       setOpen(false);
       window.scrollTo(0, 0);
     }));
+    aside.querySelectorAll('[data-kpisub]').forEach((b) => b.addEventListener('click', () => {
+      state.kpiSub = b.getAttribute('data-kpisub');
+      try { localStorage.setItem('azki-kpi-sub', state.kpiSub); } catch (e) {}
+      setSidePage('kpi');
+      applyKpiSub();
+      setOpen(false);
+      window.scrollTo(0, 0);
+    }));
     let saved = null;
     try { saved = localStorage.getItem('azki-side-page'); } catch (e) {}
     setSidePage(state.sidePages.some((p) => p.id === saved && !p.needsData) ? saved : 'overview');
@@ -2474,6 +2595,8 @@ window.APP_CONFIG = Object.freeze({
     const b = document.querySelector('#sidebar [data-go="kpi"]');
     if (!b) return;
     b.hidden = !has;
+    const sub = $('side-sub-kpi');
+    if (sub) sub.hidden = !has;
     if (has && state.pendingSidePage === 'kpi') setSidePage('kpi');
     state.pendingSidePage = null;
     if (!has && document.body.dataset.view === 'kpi') setSidePage('overview');
@@ -2491,11 +2614,16 @@ window.APP_CONFIG = Object.freeze({
   function setSidePage(id) {
     const page = state.sidePages.find((p) => p.id === id) || state.sidePages[0];
     document.body.dataset.view = page.id;
+    const grp = navGroupOf(page.id);
+    document.body.dataset.navgroup = grp;
     document.querySelectorAll('#sidebar [data-go]').forEach((b) => {
-      if (b.getAttribute('data-go') === page.id) b.setAttribute('aria-current', 'page');
+      const gk = b.getAttribute('data-gkey');
+      const on = gk ? gk === grp : b.getAttribute('data-go') === page.id;
+      if (on) b.setAttribute('aria-current', 'page');
       else b.removeAttribute('aria-current');
     });
     $('page-title').textContent = page.label;
+    if (page.id === 'kpi') applyKpiSub();
     if (page.id === 'days') requestAnimationFrame(layoutDaysPath);
     if (page.id === 'tbugs') renderTrainingBugsPage();
     if (page.id === 'msgs') renderMsgsPage();
@@ -3771,11 +3899,11 @@ window.APP_CONFIG = Object.freeze({
   // تعریف شاخص‌ها؛ حد صفر/سقف، وزن، سقف حقوق و «سطح پرداخت» هر شاخص را سرپرست برای هر دوره تنظیم می‌کند (kpi_settings).
   // امتیاز = MAX(0, MIN(1, (حد صفر − X) / (حد صفر − سقف))) — برای «بیشتر بهتر» هم درست است (حد صفر < سقف).
   const KPI_DEFS = [
-    { key: 'oct', title: 'OCT', desc: 'میانگین زمان صدور سفارش', unit: 'min', scopes: ['all'] },
+    { key: 'oct', title: 'OCT', desc: 'میانگین هفتگی OCT ثبت‌شده (آخرین عدد هر هفته، هر دو شیفت)', unit: 'hour', scopes: ['all'] },
     { key: 'bug_rate', title: 'Issuing Bug Rate', desc: 'مبلغ باگ‌های Training ÷ مبلغ سفارش‌های بسته', unit: 'pct', digits: 2 },
     { key: 'under_1h', title: 'Issuing Under 1h', desc: 'درصد صدورهای زیر یک ساعت', unit: 'pct' },
     { key: 'avg_oct_agent', title: 'AVG OCT Per Agent', desc: 'میانگین زمان صدور اپراتورها', unit: 'min' },
-    { key: 'same_shift', title: 'Same Shift Issued', desc: 'سفارش‌هایی که در همان شیفت ثبت و صادر شده‌اند', unit: 'pct' },
+    { key: 'same_shift', title: 'Same Shift Issued', desc: 'میانگین Same Shift ثبت‌شده‌ی شیفت در «ثبت روزانه»', unit: 'pct', scopes: ['shift'] },
   ];
   const KPI_SCOPES = ['team_lead', 'pair', 'shift', 'all'];
   const KPI_SCOPE_LABEL = { team_lead: 'فردی', pair: 'تیمی', shift: 'شیفتی', all: 'کل' };
@@ -3813,6 +3941,7 @@ window.APP_CONFIG = Object.freeze({
   function kpiFmt(def, x) {
     if (x == null || isNaN(x)) return '—';
     if (def.unit === 'min') return `${formatNum(Math.round(x))} دقیقه`;
+    if (def.unit === 'hour') return `${faDigits(Number(x).toFixed(2))} ساعت`;
     const d = def.digits != null ? def.digits : 1;
     return `${faDigits(Number(x).toFixed(d).replace(/\.?0+$/, '').replace('.', '٫'))}٪`;
   }
@@ -3822,11 +3951,13 @@ window.APP_CONFIG = Object.freeze({
       const h = Math.floor(n / 60), m = Math.round(n % 60);
       return `${formatNum(Math.round(n))} <small>دقیقه</small><span class="kpi-sub">${faDigits(`${h}:${String(m).padStart(2, '0')}`)} ساعت</span>`;
     }
+    if (def.unit === 'hour') return `${faDigits(n.toFixed(2))} <small>ساعت</small>`;
     const d = def.digits != null ? def.digits : 1;
     const txt = n.toFixed(d).replace(/\.?0+$/, '').replace('.', '٫');
     return `${faDigits(txt)}<small>٪</small>`;
   }
   function kpiBoundLabel(def, v) {
+    if (def.unit === 'hour') return `${faDigits(String(Number(v)))} ساعت`;
     return def.unit === 'min' ? `${formatNum(v)} دقیقه` : `${faDigits(String(v).replace('.', '٫'))}٪`;
   }
   // حقوق شاخص‌های یک سرگروه با تنظیمات دوره
@@ -3982,7 +4113,7 @@ window.APP_CONFIG = Object.freeze({
     const setRows = draft.items.map((x, i) => {
       const def = KPI_DEFS.find((k) => k.key === x.kpi);
       const scopes = def.scopes || KPI_SCOPES;
-      const u = def.unit === 'min' ? 'دقیقه' : '٪';
+      const u = def.unit === 'min' ? 'دقیقه' : def.unit === 'hour' ? 'ساعت' : '٪';
       return `<tr class="${x.active ? '' : 'off'}">
         <td><label class="ks-on"><input type="checkbox" data-ks="${i}" data-f="active" ${x.active ? 'checked' : ''}> <span dir="ltr">${esc(def.title)}</span></label><small class="tbx-sub">${esc(def.desc)}</small></td>
         <td><select class="tree-search" data-ks="${i}" data-f="scope_type" ${scopes.length < 2 ? 'disabled' : ''}>${scopes.map((st) => `<option value="${st}"${st === x.scope_type ? ' selected' : ''}>${KPI_SCOPE_LABEL[st]}</option>`).join('')}</select></td>
@@ -4076,6 +4207,163 @@ window.APP_CONFIG = Object.freeze({
       renderKpiAdmin();
     }));
   }
+
+  // ---------------------------------------------------------------
+  // شاخص‌ها: «ثبت روزانه»ی OCT و Same Shift (دستی، به تفکیک شیفت)
+  //   سرگروه فقط شیفت خودش را می‌بیند و پر می‌کند؛ سرپرست سلر هر دو شیفت را.
+  //   Same Shift شاخص = میانگین روزهای ثبت‌شده‌ی همان شیفت در دوره؛
+  //   OCT شاخص = میانگین OCT هر هفته (هر دو شیفت با هم) و بعد میانگین هفته‌ها، برای همه‌ی سرگروه‌ها یکسان.
+  // ---------------------------------------------------------------
+  const KD_SHIFTS = ['morning', 'evening'];
+  const kdNum = (v) => (v == null || v === '' || isNaN(Number(v)) ? null : Number(v));
+  const kdAvg = (arr) => { const a = arr.filter((x) => x != null); return a.length ? a.reduce((s, x) => s + x, 0) / a.length : null; };
+  const kdFmtPct = (x) => (x == null ? '—' : `${faDigits(String(Math.round(x)))}٪`);
+  const kdFmtOct = (x) => (x == null ? '—' : faDigits(x.toFixed(2)));
+  // رنگ Same Shift مثل شیت: ≥۸۵ سبز پررنگ، ≥۸۱ سبز، کمتر زرد
+  const kdSsClass = (x) => (x == null ? '' : x >= 85 ? 'ss-hi' : x >= 81 ? 'ss-mid' : 'ss-lo');
+  function kdPeriodDays(startSort) {
+    const s = sortToJ(startSort);
+    const em = s[1] === 12 ? 1 : s[1] + 1, ey = s[1] === 12 ? s[0] + 1 : s[0];
+    return jalaliDaysBetween(s, [ey, em, 20]).map((t) => ({ t, sort: jSort(t), wd: jalaliWeekday(...t) }));
+  }
+  // هفته‌ها از شنبه؛ هفته‌ی اول و آخر ممکن است کوتاه باشد
+  function kdWeeks(days) {
+    const out = [];
+    days.forEach((d) => { if (!out.length || d.wd === 0) out.push([]); out[out.length - 1].push(d); });
+    return out;
+  }
+  async function loadKpiDaily(period) {
+    const { data, error } = await sb.rpc('kpi_daily_list', { p_period: String(period) });
+    if (error) console.error('kpi_daily_list failed', error);
+    const rows = (data && data.rows) || [];
+    const by = {};
+    rows.forEach((r) => { by[`${r.report_date_sort}|${r.shift}`] = { ss: kdNum(r.same_shift), oct: kdNum(r.oct) }; });
+    return { period: String(period), by, weekOct: (data && data.week_oct) || {}, myShift: (data && data.my_shift) || null, closed: !!(data && data.closed), error };
+  }
+  function kdShiftsFor() {
+    if (SUPERVISOR_ROLES.includes(state.profile.role)) return KD_SHIFTS;
+    const s = state.kpiDaily && state.kpiDaily.myShift;
+    return s ? [s] : [];
+  }
+  async function renderKpiDaily() {
+    const root = $('kpi-daily-root');
+    if (!root) return;
+    const period = state.kdPeriod || (state.kdPeriod = String(CURRENT_PERIOD.startSort));
+    if (!state.kpiDaily || state.kpiDaily.period !== period) {
+      root.innerHTML = '<div class="panel"><div class="empty-state">در حال بارگذاری...</div></div>';
+      state.kpiDaily = await loadKpiDaily(period);
+    }
+    const live = $('kpi-daily-root');
+    if (!live) return;
+    const kd = state.kpiDaily;
+    const shifts = kdShiftsFor();
+    const isSup = SUPERVISOR_ROLES.includes(state.profile.role);
+    if (!shifts.length) {
+      live.innerHTML = '<div class="panel"><div class="empty-state">شیفت شما هنوز تعیین نشده است؛ سرپرست باید در «شاخص‌های عملکرد» شیفت شما را مشخص کند.</div></div>';
+      return;
+    }
+    const days = kdPeriodDays(period);
+    const weeks = kdWeeks(days);
+    const val = (sort, sh, f) => { const r = kd.by[`${sort}|${sh}`]; return r ? r[f] : null; };
+    // OCT هفته از سرور: آخرین OCT ثبت‌شده‌ی هفته برای هر شیفت، میانگین دو شیفت (کلید = شنبه‌ی هفته، میلادی)
+    const weekKey = (w) => {
+      const [gy, gm, gd] = jalaliToGregorian(...w[0].t);
+      return new Date(Date.UTC(gy, gm - 1, gd) - w[0].wd * 86400000).toISOString().slice(0, 10);
+    };
+    const weekOcts = weeks.map((w) => kdNum(kd.weekOct[weekKey(w)]));
+    // OCT شاخص = میانگین هفته‌ها (هفته‌ی جاری با آخرین عدد ثبت‌شده‌اش)
+    const octKpi = kdAvg(weekOcts);
+    const lastOct = (w, sh) => { for (let i = w.length - 1; i >= 0; i--) { const v = val(w[i].sort, sh, 'oct'); if (v != null) return v; } return null; };
+    const locked = kd.closed && !isSup;
+    const lastWeek = [...weekOcts].reverse().find((x) => x != null);
+    const ssOf = (sh) => kdAvg(days.map((d) => val(d.sort, sh, 'ss')));
+    const filled = (sh) => days.filter((d) => val(d.sort, sh, 'ss') != null || val(d.sort, sh, 'oct') != null).length;
+    const pastDays = days.filter((d) => d.sort <= TODAY_SORT).length;
+
+    const cards = `
+      <div class="kd-cards">
+        ${shifts.map((sh) => `<div class="summary-card"><div class="label">Same Shift ${esc(SHIFT_SHORT[sh])} (میانگین دوره)</div><div class="value">${kdFmtPct(ssOf(sh))}</div><div class="kd-sub">${formatNum(filled(sh))} از ${formatNum(pastDays)} روز ثبت شده</div></div>`).join('')}
+        <div class="summary-card"><div class="label">OCT کل (میانگین هفته‌ها)</div><div class="value">${kdFmtOct(octKpi)}<small> ساعت</small></div><div class="kd-sub">آخرین هفته‌ی ثبت‌شده: ${kdFmtOct(lastWeek)} ساعت</div></div>
+      </div>`;
+
+    const head1 = shifts.map((sh) => `<th colspan="2" class="kd-sh">${esc(SHIFT_LABEL[sh])}</th>`).join('');
+    const head2 = shifts.map(() => '<th class="num">Same Shift (٪)</th><th class="num">OCT (ساعت)</th>').join('');
+    const cell = (d, sh, f) => {
+      const v = val(d.sort, sh, f);
+      const future = d.sort > TODAY_SORT;
+      const off = future || locked;
+      const cls = f === 'ss' ? kdSsClass(v) : '';
+      return `<td class="num kd-c ${cls}"><input class="kd-in" type="text" inputmode="decimal" dir="ltr" data-kd="${d.sort}|${sh}|${f}"
+        value="${v == null ? '' : esc(String(v))}" ${off ? `disabled title="${future ? 'روز هنوز نرسیده' : 'دوره بسته شده'}"` : ''} aria-label="${f === 'ss' ? 'Same Shift' : 'OCT'} ${esc(SHIFT_SHORT[sh])} ${esc(jLabel(d.t))}"></td>`;
+    };
+    const body = weeks.map((w, wi) => {
+      const rows = w.map((d) => `
+        <tr class="${d.sort === TODAY_SORT ? 'kd-today' : ''}">
+          <td class="kd-day"><b>${WEEKDAYS_FA[d.wd]}</b>${d.sort === TODAY_SORT ? '<span class="kd-today-tag">امروز</span>' : ''}<small>${jLabel(d.t)}</small></td>
+          ${shifts.map((sh) => cell(d, sh, 'ss') + cell(d, sh, 'oct')).join('')}
+        </tr>`).join('');
+      const wss = shifts.map((sh) => `<td class="num ${kdSsClass(kdAvg(w.map((d) => val(d.sort, sh, 'ss'))))}">${kdFmtPct(kdAvg(w.map((d) => val(d.sort, sh, 'ss'))))}</td><td class="num" title="آخرین OCT ثبت‌شده‌ی این هفته">${kdFmtOct(lastOct(w, sh))}</td>`).join('');
+      return `${rows}
+        <tr class="kd-week"><td>هفته‌ی ${formatNum(wi + 1)} <small>OCT هفته (کل): <b>${kdFmtOct(weekOcts[wi])}</b> ساعت</small></td>${wss}</tr>`;
+    }).join('');
+    const periods = kpiPeriods().slice(0, 2);
+    live.innerHTML = `
+      <div class="mg-head">
+        <div class="bug-sub">ثبت روزانه‌ی OCT و Same Shift ${isSup ? '' : `<span class="mg-count">${esc(SHIFT_LABEL[shifts[0]])}</span>`}
+          <span class="kd-now">امروز: ${WEEKDAYS_FA[jalaliWeekday(...TODAY)]} ${formatNum(TODAY[2])} ${PERSIAN_MONTHS[TODAY[1] - 1]} ${faDigits(String(TODAY[0]))}</span></div>
+        <div class="mg-tools"><select class="tree-search" id="kd-period" aria-label="دوره">${periods.map((p) => `<option value="${p.id}"${p.id === period ? ' selected' : ''}>${esc(p.label)}</option>`).join('')}</select></div>
+      </div>
+      ${cards}
+      ${locked ? '<div class="kpi-note kd-locked">این دوره بسته شده است؛ اعداد فقط قابل مشاهده‌اند.</div>' : ''}
+      <div class="panel perf-wrap">
+        <table class="perf-table kd-table">
+          <thead><tr><th rowspan="2">روز</th>${head1}</tr><tr>${head2}</tr></thead>
+          <tbody>${body}</tbody>
+        </table>
+      </div>
+      <div class="trend-foot">هر سرگروه فقط شیفت خودش را می‌بیند و تا پایان دوره (۲۰ام) پر می‌کند. Same Shift شاخص = میانگین روزهای ثبت‌شده‌ی همان شیفت. OCT هر هفته = آخرین OCT ثبت‌شده‌ی آن هفته (میانگین دو شیفت)؛ OCT شاخص = میانگین هفته‌ها، که هفته‌ی جاری با آخرین عدد ثبت‌شده‌اش حساب می‌شود، برای همه‌ی سرگروه‌ها یکسان. OCT به ساعت است.</div>`;
+    $('kd-period').addEventListener('change', (e) => { state.kdPeriod = e.target.value; renderKpiDaily(); });
+    live.querySelectorAll('[data-kd]').forEach((inp) => inp.addEventListener('change', async () => {
+      const [sort, sh, f] = inp.getAttribute('data-kd').split('|');
+      const raw = toEnDigits(inp.value).replace(/٫/g, '.').replace(/[٪%\s]/g, '');
+      const v = raw === '' ? null : Number(raw);
+      if (raw !== '' && (isNaN(v) || v < 0 || (f === 'ss' && v > 100) || (f === 'oct' && v > 48))) { toast(f === 'ss' ? 'Same Shift باید عددی بین ۰ تا ۱۰۰ باشد.' : 'OCT را به ساعت وارد کنید (مثلاً 3.5).', 'err'); inp.value = val(Number(sort), sh, f) ?? ''; return; }
+      inp.disabled = true;
+      const { error } = await sb.rpc('kpi_daily_save', { p_date: sort, p_shift: sh, p_field: f === 'ss' ? 'same_shift' : 'oct', p_value: v });
+      inp.disabled = false;
+      if (error) { console.error(error); toast(rpcErrorText(error, 'ذخیره نشد.'), 'err'); inp.value = val(Number(sort), sh, f) ?? ''; return; }
+      const k = `${sort}|${sh}`;
+      kd.by[k] = Object.assign({ ss: null, oct: null }, kd.by[k], { [f]: v });
+      state.kpiDaily = null; // میانگین‌ها (و OCT هفته از سرور) تازه شود
+      state.kpiAdmin = null;
+      const pos = inp.getAttribute('data-kd');
+      await renderKpiDaily();
+      const next = document.querySelector(`[data-kd="${CSS.escape(pos)}"]`);
+      if (next) next.closest('tr').classList.add('kd-saved');
+    }));
+  }
+  // دو بخش صفحه‌ی شاخص‌ها؛ انتخاب از زیرمنوی «شاخص‌های عملکرد» در منوی کناری
+  function kpiSubTabsHtml(mainHtml) {
+    if (!state.kpiSub) { try { state.kpiSub = localStorage.getItem('azki-kpi-sub') || 'main'; } catch (e) { state.kpiSub = 'main'; } }
+    const sub = state.kpiSub === 'daily' ? 'daily' : 'main';
+    return `
+      <div id="kpi-main" ${sub === 'main' ? '' : 'hidden'}>${mainHtml}</div>
+      <div id="kpi-daily-root" ${sub === 'daily' ? '' : 'hidden'}></div>`;
+  }
+  function applyKpiSub() {
+    const sub = state.kpiSub === 'daily' ? 'daily' : 'main';
+    document.querySelectorAll('#sidebar [data-kpisub]').forEach((x) => {
+      if (x.getAttribute('data-kpisub') === sub) x.setAttribute('aria-current', 'true'); else x.removeAttribute('aria-current');
+    });
+    const m = $('kpi-main'), d = $('kpi-daily-root');
+    if (m) m.hidden = sub !== 'main';
+    if (d) d.hidden = sub !== 'daily';
+    if (document.body.dataset.view === 'kpi') {
+      $('page-title').textContent = sub === 'daily' ? 'ثبت روزانه‌ی OCT و Same Shift' : 'شاخص‌های عملکرد';
+      if (sub === 'daily') renderKpiDaily();
+    }
+  }
+  function bindKpiSubTabs() { applyKpiSub(); }
 
   // ---------------------------------------------------------------
   // تب «عملکرد تیم»: رتبه‌بندی اپراتورها بر اساس تعداد و زمان صدور
@@ -6573,7 +6861,8 @@ parent.postMessage({__sm:1,op:'download',name:a.download,type:b.type||'',data:t}
     const teamRows = bot ? (targetsRes.data || []).filter((r) => r.operator_id !== bot.id) : (targetsRes.data || []);
     const kpiData = kpiRes || null;
     const isKpiAdmin = SUPERVISOR_ROLES.includes(profile.role) && (profile.unit || 'seller') === 'seller';
-    const showKpiTab = (profile.role === 'team_lead' && !!kpiData && kpiData.report.length > 0) || (isKpiAdmin && !!state.sidebar);
+    // سرگروه در منوی کناری همیشه «شاخص‌های عملکرد» را دارد (برای «ثبت روزانه»)، حتی پیش از رسیدن داده‌ی شاخص‌ها
+    const showKpiTab = (profile.role === 'team_lead' && !!kpiData && (kpiData.report.length > 0 || !!state.sidebar)) || (isKpiAdmin && !!state.sidebar);
     content.innerHTML = (hasHourly ? `
       <div class="hourly-drawer ${state.hourlyOpen ? 'open' : ''}" id="hourly-drawer" data-page="overview">
         <div class="hourly-drawer-inner">${renderHourlyActive(hourlyRes.data)}</div>
@@ -6603,11 +6892,12 @@ parent.postMessage({__sm:1,op:'download',name:a.download,type:b.type||'',data:t}
       </div>
       </div>
       </div>
-      ${showKpiTab ? `<div id="tab-kpi" data-page="kpi" ${state.sidebar || state.activeTab === 'kpi' ? '' : 'hidden'}>${isKpiAdmin ? '<div id="kpi-admin-root"></div>' : renderKpiTab(kpiData)}</div>` : ''}
+      ${showKpiTab ? `<div id="tab-kpi" data-page="kpi" ${state.sidebar || state.activeTab === 'kpi' ? '' : 'hidden'}>${kpiSubTabsHtml(isKpiAdmin ? '<div id="kpi-admin-root"></div>' : renderKpiTab(kpiData))}</div>` : ''}
     `;
     if (showKpiTab && !state.sidebar) bindViewTabs();
     if (state.sidebar) syncKpiNav(showKpiTab);
     if (isKpiAdmin && showKpiTab) renderKpiAdmin();
+    if (showKpiTab) bindKpiSubTabs();
 
     renderTree(state.treeRootId);
     if (state.sidebar) renderPerf();
