@@ -2759,7 +2759,7 @@ window.APP_CONFIG = Object.freeze({
       + '<path class="outer"/><path class="inner" mask="url(#join-fade)"/></svg>');
     let raf = 0;
     const later = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(updateJoinGlass); };
-    window.addEventListener('resize', later);
+    window.addEventListener('resize', () => { updateJoinGlass(); later(); });
     window.addEventListener('scroll', later, { passive: true });
     if (window.ResizeObserver) {
       const ro = new ResizeObserver(later);
@@ -5821,7 +5821,7 @@ window.APP_CONFIG = Object.freeze({
   // تقویم شمسی (همان ظاهر تقویم «کارکرد روزانه»): روی دکمه‌ی تاریخ کلیک → ماه/سال و روزها؛ روزهای بعد از امروز غیرفعال
   let jdpClose = null;
   function closeJalaliPicker() { if (jdpClose) jdpClose(); }
-  function openJalaliPicker(btn, { value, max = TODAY_SORT, onPick }) {
+  function openJalaliPicker(btn, { value, max = TODAY_SORT, minYear = TODAY[0] - 3, onPick }) {
     closeJalaliPicker();
     let vy = Math.floor(value / 10000), vm = Math.floor(value / 100) % 100;
     const pop = document.createElement('div');
@@ -5834,7 +5834,7 @@ window.APP_CONFIG = Object.freeze({
     const render = () => {
       const len = jalaliMonthLength(vy, vm), offset = jalaliWeekday(vy, vm, 1); // شنبه = ۰
       let years = '';
-      for (let y = TODAY[0] - 3; y <= TODAY[0]; y++) years += `<option value="${y}"${y === vy ? ' selected' : ''}>${faDigits(y)}</option>`;
+      for (let y = Math.min(minYear, vy); y <= TODAY[0]; y++) years += `<option value="${y}"${y === vy ? ' selected' : ''}>${faDigits(y)}</option>`;
       const months = PERSIAN_MONTHS.map((n, k) => `<option value="${k + 1}"${k + 1 === vm ? ' selected' : ''}>${n}</option>`).join('');
       let cells = '';
       for (let k = 0; k < offset; k++) cells += '<span></span>';
@@ -6172,7 +6172,6 @@ window.APP_CONFIG = Object.freeze({
   }
   function txPanelHtml(p, bugs) {
     const d = (state.txDrafts = state.txDrafts || {})[p.id] || (state.txDrafts[p.id] = { day: String(TODAY_SORT), type: 'financial', amount: '', order: '', company: '', desc: '' });
-    const days = periodDaysUntilToday().slice().reverse();
     const st = state.statusByOperator[p.id];
     const mine = splitCompanies(st && (st.all_companies || st.companies));
     const companies = [...new Set(mine.concat(bugCompanyOptions(state.profile)))];
@@ -6194,11 +6193,11 @@ window.APP_CONFIG = Object.freeze({
     return `
       <div class="tx-panel">
         <form class="bug-form tx-form" data-form="${esc(p.id)}" autocomplete="off" novalidate>
-          <label>تاریخ باگ
-            <select class="tree-search" data-f="day">
-              ${days.map((x) => `<option value="${x.sort}"${String(x.sort) === String(d.day) ? ' selected' : ''}>${esc(faDigits(x.jalali))}${x.sort === TODAY_SORT ? ' (امروز)' : ''}</option>`).join('')}
-            </select>
-          </label>
+          <div class="df-field tb-date-field"><span class="tb-type-label">تاریخ باگ</span>
+            <button type="button" class="df-btn tb-date" data-tbdate aria-haspopup="dialog" aria-expanded="false" aria-label="تاریخ باگ">
+              <span>${esc(sortLabel(Number(d.day)))}${Number(d.day) === TODAY_SORT ? ' (امروز)' : ''}</span>${CAL_ICON}
+            </button>
+          </div>
           <div class="tb-type-field"><span class="tb-type-label">نوع باگ</span>
             <div class="au-tabs tb-types" role="radiogroup" aria-label="نوع باگ">
               ${TB_TYPES.map((t) => `<button type="button" role="radio" data-tbtype="${t.id}" aria-checked="${t.id === d.type}" aria-selected="${t.id === d.type}">${t.label}</button>`).join('')}
@@ -6252,6 +6251,12 @@ window.APP_CONFIG = Object.freeze({
       const msg = form.querySelector('.bug-msg');
       const setMsg = (text, kind) => { msg.textContent = text || ''; msg.className = 'bug-msg ' + (kind || ''); state.txMsg = text ? { op, text, kind } : null; };
       const amount = form.querySelector('[data-f="amount"]');
+      // تاریخ باگ: تقویم شمسی باز (سال‌های قبل هم)؛ فقط روزهای بعد از امروز غیرفعال‌اند
+      const dateBtn = form.querySelector('[data-tbdate]');
+      if (dateBtn) dateBtn.addEventListener('click', () => openJalaliPicker(dateBtn, {
+        value: Number(d.day) || TODAY_SORT, minYear: 1390,
+        onPick: (v) => { d.day = String(v); dateBtn.querySelector('span').textContent = sortLabel(v) + (v === TODAY_SORT ? ' (امروز)' : ''); },
+      }));
       form.querySelectorAll('[data-f]').forEach((el) => {
         const f = el.getAttribute('data-f');
         if (f === 'amount') return;
