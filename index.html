@@ -1850,22 +1850,27 @@ tr.kd-saved .kd-in { transition: background .6s; }
 .kd-locked { margin-bottom: 10px; }
 
 /* زیرمنوی «شاخص‌های عملکرد» */
-.side-sub { display: none; flex-direction: column; gap: 2px; margin: 2px 0 4px; padding-inline-start: 18px; position: relative; }
-.side-sub::before { content: ''; position: absolute; inset-inline-start: 22px; top: 4px; bottom: 4px; width: 2px; border-radius: 2px; background: var(--side-edge, var(--line)); }
-body[data-navgroup="team"] .side-sub[data-sub-of="team"]:not([hidden]),
-body[data-navgroup="pay"] .side-sub[data-sub-of="pay"]:not([hidden]),
-body[data-navgroup="kpi"] .side-sub[data-sub-of="kpi"]:not([hidden]) { display: flex; }
+/* زیرمجموعه‌ها: باز و بسته شدن نرم (ارتفاع + شفافیت) */
+.side-sub { display: grid; grid-template-rows: 0fr; opacity: 0; margin: 0; visibility: hidden;
+  transition: grid-template-rows .32s cubic-bezier(.4, 0, .2, 1), opacity .24s ease, margin .32s ease, visibility 0s linear .32s; }
+.side-sub.open { grid-template-rows: 1fr; opacity: 1; margin: 2px 0 4px; visibility: visible;
+  transition: grid-template-rows .32s cubic-bezier(.4, 0, .2, 1), opacity .28s ease .04s, margin .32s ease, visibility 0s; }
+.side-sub-in { min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 2px; padding-inline-start: 18px; position: relative; }
+.side-sub-in::before { content: ''; position: absolute; inset-inline-start: 22px; top: 4px; bottom: 4px; width: 2px; border-radius: 2px; background: var(--side-edge, var(--line)); }
+.side-sub .side-sublink { transform: translateY(-4px); transition: transform .3s ease, background .15s, color .15s; }
+.side-sub.open .side-sublink { transform: none; }
 .side-sub[hidden] { display: none !important; }
 .side-sublink { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 34px; padding: 0 12px 0 10px; margin-inline-start: 10px; width: calc(100% - 10px);
   border: 0; border-radius: 10px; background: none; cursor: pointer; font: 600 12.5px var(--font); color: var(--ink-soft); text-align: right; }
-.side-sublink svg { width: 16px; height: 16px; flex-shrink: 0; }
+.side-sublink svg { width: 14px; height: 14px; flex-shrink: 0; }
 .side-sublink:hover { background: var(--side-chip, var(--accent-soft)); color: var(--ink); }
 .side-sublink[aria-current] { color: var(--accent-strong); background: var(--accent-soft); }
 .side-sublink:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (min-width: 901px) {
-  body.side-collapsed .side-sub { padding: 0; align-items: center; }
-  body.side-collapsed .side-sub::before { display: none; }
-  body.side-collapsed .side-sublink { width: 38px; min-height: 32px; margin: 0; padding: 0; justify-content: center; }
+  body.side-collapsed .side-sub-in { padding: 0; align-items: center; }
+  body.side-collapsed .side-sub-in::before { display: none; }
+  body.side-collapsed .side-sublink { width: 34px; min-height: 28px; margin: 0; padding: 0; justify-content: center; border-radius: 9px; }
+  body.side-collapsed .side-sublink svg { width: 14px; height: 14px; }
   body.side-collapsed .side-sublink span { display: none; }
 }
 td.kd-day { white-space: nowrap; text-align: right !important; padding-inline: 14px; }
@@ -1877,7 +1882,8 @@ td.kd-day small { display: block; font-size: 11px; color: var(--ink-faint); font
 /* سرتیتر گروه منو: فلش باز / بسته */
 .side-caret { margin-inline-start: auto; display: flex; opacity: .55; transition: transform .2s; }
 .side-caret svg { width: 14px !important; height: 14px !important; }
-.side-link[aria-current] .side-caret { transform: rotate(-90deg); opacity: .9; }
+.side-link[aria-expanded="true"] .side-caret { transform: rotate(-90deg); opacity: .9; }
+.side-link[aria-current] .side-caret { opacity: .9; }
 @media (min-width: 901px) { body.side-collapsed .side-caret { display: none; } }
 
 /* منوی کناری به اندازه‌ی محتوا (نه تا پایین صفحه)، و نوار بالا چسبیده به آن: یک تکه با گوشه‌ی هلالی داخلی */
@@ -1948,6 +1954,19 @@ html[data-theme="dark"] { --join-bg: rgba(16,24,48,.5); }
   }
   body.with-sidebar header.topbar::after { display: none; }
 }
+
+/* آیکون سرتیترها بزرگ‌تر از زیرمجموعه‌ها (در حالت جمع‌شده هم تفاوت دیده شود) */
+.sidebar .side-link > svg { width: 21px; height: 21px; }
+@media (min-width: 901px) {
+  body.side-collapsed .sidebar .side-link > svg { width: 23px; height: 23px; }
+}
+/* لبه‌ی داخلی شیشه‌ی هدر + منو: خط آبی هلالی که آن را از بدنه‌ی صفحه جدا می‌کند */
+#join-edge .jg-a { stop-color: var(--accent); }
+#join-edge .jg-b { stop-color: var(--accent-deep); }
+#join-edge path.inner { fill: none; stroke: url(#join-grad); stroke-width: 2; stroke-linecap: round; opacity: .85;
+  filter: drop-shadow(0 0 5px rgba(0, 180, 255, .45)); }
+html[data-theme="dark"] #join-edge path.inner { opacity: 1; filter: drop-shadow(0 0 7px rgba(41, 194, 255, .55)); }
+@media (prefers-reduced-motion: reduce) { .side-sub, .side-sub.open, .side-sub .side-sublink { transition: none; } }
 
 </style>
 </head>
@@ -2520,11 +2539,11 @@ window.APP_CONFIG = Object.freeze({
     }
     return NAV_GROUPS.filter((g) => has(g.page)).map((g) => {
       const pg = state.sidePages.find((p) => p.id === g.page);
-      const head = `<button type="button" class="side-link" data-go="${g.page}" data-gkey="${g.key}" title="${esc(g.label)}"${pg.needsData ? ' hidden' : ''}>${sideIcon(SIDE_ICONS[g.icon])}<span>${esc(g.label)}</span>${g.items || g.kpi ? `<i class="side-caret" aria-hidden="true">${sideIcon('<path d="M15 6l-6 6 6 6"/>')}</i>` : ''}</button>`;
+      const head = `<button type="button" class="side-link" data-go="${g.page}" data-gkey="${g.key}"${g.items || g.kpi ? ' aria-expanded="false"' : ''} title="${esc(g.label)}"${pg.needsData ? ' hidden' : ''}>${sideIcon(SIDE_ICONS[g.icon])}<span>${esc(g.label)}</span>${g.items || g.kpi ? `<i class="side-caret" aria-hidden="true">${sideIcon('<path d="M15 6l-6 6 6 6"/>')}</i>` : ''}</button>`;
       let subs = '';
       if (g.kpi) subs = KPI_SUBS.map((x) => `<button type="button" class="side-sublink" data-kpisub="${x.id}" title="${esc(x.label)}">${sideIcon(x.icon)}<span>${esc(x.label)}</span></button>`).join('');
       else if (g.items) subs = g.items.filter(has).map((id) => `<button type="button" class="side-sublink" data-go="${id}" title="${esc(label(id))}">${sideIcon(SIDE_ICONS[id])}<span>${esc(label(id))}</span></button>`).join('');
-      return head + (subs ? `<div class="side-sub" data-sub-of="${g.key}"${g.kpi ? ' id="side-sub-kpi"' : ''}${pg.needsData ? ' hidden' : ''}>${subs}</div>` : '');
+      return head + (subs ? `<div class="side-sub" data-sub-of="${g.key}"${g.kpi ? ' id="side-sub-kpi"' : ''}${pg.needsData ? ' hidden' : ''}><div class="side-sub-in">${subs}</div></div>` : '');
     }).join('');
   }
   const sidePagesFor = (role) => SIDE_PAGES.filter((p) => (!p.only || p.only.includes(role)) && !(p.notFor || []).includes(role))
@@ -2546,12 +2565,23 @@ window.APP_CONFIG = Object.freeze({
       + `H${sl + rs} A${rs},${rs} 0 0 1 ${sl},${S.bottom - rs} V${hb + f} A${f},${f} 0 0 0 ${sl - f},${hb} `
       + `H${H.left + r} A${r},${r} 0 0 1 ${H.left},${hb - r} V${top + r} A${r},${r} 0 0 1 ${H.left + r},${top} Z`;
     glass.style.clipPath = `path('${d}')`;
-    edge.querySelector('path').setAttribute('d', d);
+    edge.querySelector('path.outer').setAttribute('d', d);
+    // لبه‌ی داخلی (رو به صفحه): زیر هدر ← قوس ← کنار و پایین منو، با خط آبی
+    const inner = `M${H.left},${hb - r} A${r},${r} 0 0 0 ${H.left + r},${hb} H${sl - f} A${f},${f} 0 0 1 ${sl},${hb + f} `
+      + `V${S.bottom - rs} A${rs},${rs} 0 0 0 ${sl + rs},${S.bottom} H${S.right - rs} A${rs},${rs} 0 0 0 ${S.right},${S.bottom - rs}`;
+    edge.querySelector('path.inner').setAttribute('d', inner);
+    // دو سر خط آبی محو شود (سمت چپ هدر و پایین منو)
+    const c1 = edge.querySelector('.jf1'), c2 = edge.querySelector('.jf2');
+    c1.setAttribute('cx', H.left); c1.setAttribute('cy', hb - r);
+    c2.setAttribute('cx', S.right); c2.setAttribute('cy', S.bottom - rs);
   }
   function initJoinGlass() {
     const app = $('app-screen');
     if (!app || $('join-glass')) return;
-    app.insertAdjacentHTML('afterbegin', '<div id="join-glass" aria-hidden="true"></div><svg id="join-edge" aria-hidden="true"><path/></svg>');
+    app.insertAdjacentHTML('afterbegin', '<div id="join-glass" aria-hidden="true"></div><svg id="join-edge" aria-hidden="true"><defs><linearGradient id="join-grad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" class="jg-a"/><stop offset="1" class="jg-b"/></linearGradient>'
+      + '<radialGradient id="join-fade-g"><stop offset="0" stop-color="#000"/><stop offset=".3" stop-color="#000"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>'
+      + '<mask id="join-fade" maskUnits="userSpaceOnUse" x="0" y="0" width="100%" height="100%"><rect width="100%" height="100%" fill="#fff"/><circle class="jf1" r="80" fill="url(#join-fade-g)"/><circle class="jf2" r="80" fill="url(#join-fade-g)"/></mask></defs>'
+      + '<path class="outer"/><path class="inner" mask="url(#join-fade)"/></svg>');
     let raf = 0;
     const later = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(updateJoinGlass); };
     window.addEventListener('resize', later);
@@ -2563,6 +2593,18 @@ window.APP_CONFIG = Object.freeze({
     }
     document.addEventListener('transitionend', later);
     later();
+  }
+  // باز / بسته بودن زیرمجموعه‌های گروه جاری (با انیمیشن در CSS)
+  function syncNavOpen() {
+    const grp = document.body.dataset.navgroup || '';
+    document.querySelectorAll('#sidebar .side-sub').forEach((el) => {
+      const k = el.getAttribute('data-sub-of');
+      el.classList.toggle('open', k === grp && state.navClosed !== k);
+    });
+    document.querySelectorAll('#sidebar .side-link[aria-expanded]').forEach((b) => {
+      const k = b.getAttribute('data-gkey');
+      b.setAttribute('aria-expanded', String(k === grp && state.navClosed !== k));
+    });
   }
   function usesSidebar(profile) {
     return SUPERVISOR_ROLES.includes(profile.role) || ['team_lead', 'operator', 'training'].includes(profile.role);
@@ -2651,6 +2693,13 @@ window.APP_CONFIG = Object.freeze({
     scrim.addEventListener('click', () => setOpen(false));
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setOpen(false); });
     aside.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => {
+      const gk = b.getAttribute('data-gkey');
+      // سرتیتر گروهی که الان در آن هستیم: فقط زیرمجموعه‌ها باز / بسته شوند
+      if (gk && b.hasAttribute('aria-expanded') && document.body.dataset.navgroup === gk) {
+        state.navClosed = state.navClosed === gk ? null : gk;
+        syncNavOpen();
+        return;
+      }
       setSidePage(b.getAttribute('data-go'));
       setOpen(false);
       window.scrollTo(0, 0);
@@ -2694,6 +2743,7 @@ window.APP_CONFIG = Object.freeze({
     const page = state.sidePages.find((p) => p.id === id) || state.sidePages[0];
     document.body.dataset.view = page.id;
     const grp = navGroupOf(page.id);
+    if (document.body.dataset.navgroup !== grp) state.navClosed = null;
     document.body.dataset.navgroup = grp;
     document.querySelectorAll('#sidebar [data-go]').forEach((b) => {
       const gk = b.getAttribute('data-gkey');
@@ -2702,6 +2752,7 @@ window.APP_CONFIG = Object.freeze({
       else b.removeAttribute('aria-current');
     });
     $('page-title').textContent = page.label;
+    syncNavOpen();
     if (page.id === 'kpi') applyKpiSub();
     if (page.id === 'days') requestAnimationFrame(layoutDaysPath);
     if (page.id === 'tbugs') renderTrainingBugsPage();
