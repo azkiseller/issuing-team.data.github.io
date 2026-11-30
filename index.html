@@ -2040,20 +2040,74 @@ html[data-theme="dark"] .kd-float-t {
 }
 @media (prefers-reduced-motion: reduce) { .kd-float.show .kd-float-t { animation: none; } }
 .kd-in { font-variant-numeric: normal; }
-/* منوی کناری با hover: ستون صفحه همیشه جمع می‌ماند و منو روی محتوا (زیر شیشه) باز می‌شود؛ محتوای صفحه جابه‌جا نمی‌شود */
+/* منوی کناری با hover (دسکتاپ): ستون صفحه همیشه جمع است و منو روی محتوا باز می‌شود.
+   برای نرمی: چیدمان منو در هر دو حالت یکی است و فقط عرض باز/بسته می‌شود (برچسب‌ها محو می‌شوند،
+   آیکون‌ها سر جایشان می‌مانند، قرص‌ها با عرض بزرگ/کوچک می‌شوند). side-peek = باز. */
 @media (min-width: 901px) {
-  body.with-sidebar.side-hover #app-screen { grid-template-columns: 96px minmax(0, 1fr) !important; }
+  body.with-sidebar.side-hover { --side-ease: cubic-bezier(.32, .72, 0, 1); --side-dur: .34s; }
+  body.with-sidebar.side-hover #app-screen { grid-template-columns: 96px minmax(0, 1fr) !important; transition: none; }
   body.with-sidebar.side-hover .sidebar {
-    justify-self: start; width: 84px;
-    transition: width .28s cubic-bezier(.4, 0, .2, 1), padding .28s cubic-bezier(.4, 0, .2, 1);
+    justify-self: start; width: 84px; padding-inline: 14px; overflow-x: hidden; align-items: flex-start;
+    transition: width var(--side-dur) var(--side-ease);
+    will-change: width;
   }
-  body.with-sidebar.side-hover:not(.side-collapsed) .sidebar { width: 236px; }
+  body.with-sidebar.side-hover.side-peek .sidebar { width: 236px; }
+  body.with-sidebar.side-hover .sidebar > * { width: 208px; min-width: 208px; max-width: 208px; }
+  /* برچسب‌ها: بسته = محو، باز = با کمی تأخیر ظاهر */
+  body.with-sidebar.side-hover .sidebar .side-link > span,
+  body.with-sidebar.side-hover .sidebar .side-caret,
+  body.with-sidebar.side-hover .sidebar .side-group-title,
+  body.with-sidebar.side-hover .sidebar .side-sublink > span,
+  body.with-sidebar.side-hover .sidebar .side-units,
+  body.with-sidebar.side-hover .sidebar .side-user > :not(.avatar),
+  body.with-sidebar.side-hover .sidebar .side-sub-in::before {
+    transition: opacity .16s ease; animation: none;
+  }
+  body.with-sidebar.side-hover:not(.side-peek) .sidebar .side-link > span,
+  body.with-sidebar.side-hover:not(.side-peek) .sidebar .side-caret,
+  body.with-sidebar.side-hover:not(.side-peek) .sidebar .side-group-title,
+  body.with-sidebar.side-hover:not(.side-peek) .sidebar .side-sublink > span,
+  body.with-sidebar.side-hover:not(.side-peek) .sidebar .side-units,
+  body.with-sidebar.side-hover:not(.side-peek) .sidebar .side-user > :not(.avatar),
+  body.with-sidebar.side-hover:not(.side-peek) .sidebar .side-sub-in::before { opacity: 0; pointer-events: none; }
+  body.with-sidebar.side-hover.side-peek .sidebar .side-link > span,
+  body.with-sidebar.side-hover.side-peek .sidebar .side-caret,
+  body.with-sidebar.side-hover.side-peek .sidebar .side-group-title,
+  body.with-sidebar.side-hover.side-peek .sidebar .side-sublink > span,
+  body.with-sidebar.side-hover.side-peek .sidebar .side-units,
+  body.with-sidebar.side-hover.side-peek .sidebar .side-user > :not(.avatar),
+  body.with-sidebar.side-hover.side-peek .sidebar .side-sub-in::before { transition: opacity .22s ease .1s; }
+  /* سرتیترها و زیرتب‌ها: آیکون ثابت، قرص با عرض */
+  body.with-sidebar.side-hover .side-link {
+    padding-inline: 16px 12px; overflow: hidden; white-space: nowrap;
+    transition: width var(--side-dur) var(--side-ease), background .15s ease, color .15s ease;
+  }
+  body.with-sidebar.side-hover:not(.side-peek) .side-link { width: 56px; }
+  body.with-sidebar.side-hover .side-sublink {
+    overflow: hidden; white-space: nowrap;
+    transition: width var(--side-dur) var(--side-ease), transform .3s ease, background .15s ease, color .15s ease;
+  }
+  body.with-sidebar.side-hover:not(.side-peek) .side-sublink { width: 36px; }
+  /* زیرتب‌ها در حالت بسته وسط ستون (هم‌راستا با آیکون سرتیترها)؛ در باز شدن نرم به جای تورفتگی‌شان می‌روند */
+  body.with-sidebar.side-hover .side-sub-in { transition: padding var(--side-dur) var(--side-ease); }
+  body.with-sidebar.side-hover:not(.side-peek) .side-sub-in { padding-inline-start: 0; }
+  /* لوگو: بسته فقط ماسکوت، باز کل لوگو (عرض نرم) */
+  body.with-sidebar.side-hover .side-brand { display: block; }
+  body.with-sidebar.side-hover .side-brand img {
+    height: 30px; width: 156px; object-fit: cover; object-position: left center; border-radius: 0;
+    transition: width var(--side-dur) var(--side-ease), border-radius var(--side-dur) ease;
+  }
+  body.with-sidebar.side-hover:not(.side-peek) .side-brand img { width: 40px; border-radius: 10px; }
+  /* کارت کاربر: بسته فقط آواتار */
+  body.with-sidebar.side-hover .side-user { transition: background-color .22s ease, border-color .22s ease; }
+  body.with-sidebar.side-hover:not(.side-peek) .side-user { background-color: transparent; border-color: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  /* عنوان صفحه زیر لوگوی منوی باز نرود (فقط سرتیتر کنار می‌رود؛ محتوای صفحه ثابت است) */
+  body.with-sidebar.side-hover header.topbar .topbar-left { transition: transform var(--side-dur) var(--side-ease); }
+  body.with-sidebar.side-hover.side-peek header.topbar .topbar-left { transform: translateX(-152px); }
 }
-@media (min-width: 901px) and (prefers-reduced-motion: reduce) { body.with-sidebar.side-hover .sidebar { transition: none; } }
-@media (min-width: 901px) {
-  /* عنوان صفحه زیر لوگوی منوی بازشده نرود (فقط سرتیتر کمی کنار می‌رود؛ محتوای صفحه ثابت است) */
-  body.with-sidebar.side-hover header.topbar .topbar-left { transition: transform .28s cubic-bezier(.4, 0, .2, 1); }
-  body.with-sidebar.side-hover:not(.side-collapsed) header.topbar .topbar-left { transform: translateX(-152px); }
+@media (min-width: 901px) and (prefers-reduced-motion: reduce) {
+  body.with-sidebar.side-hover .sidebar, body.with-sidebar.side-hover .side-link, body.with-sidebar.side-hover .side-sublink,
+  body.with-sidebar.side-hover .side-brand img, body.with-sidebar.side-hover header.topbar .topbar-left { transition: none; }
 }
 /* خط کنار زیرتب‌ها: آبی با هاله‌ی کم‌رنگ و دو سرِ محو (هم‌خوان با خط آبی دور منو) */
 .side-sub-in::before {
@@ -2785,9 +2839,21 @@ window.APP_CONFIG = Object.freeze({
     //   دستگاه لمسی (بدون hover) با عرض دسکتاپ: منو همیشه باز.
     const hoverMq = window.matchMedia('(hover: hover) and (pointer: fine)');
     let sideT = 0;
+    // شیشه‌ی مشترک هدر + منو در طول انیمیشن هر فریم هم‌پای عرض منو به‌روز شود (بدون لرزش)
+    let joinAnim = 0;
+    const followJoin = () => {
+      cancelAnimationFrame(joinAnim);
+      const end = performance.now() + 450;
+      const step = () => { updateJoinGlass(); if (performance.now() < end) joinAnim = requestAnimationFrame(step); };
+      joinAnim = requestAnimationFrame(step);
+    };
     const applyCollapsed = (c) => {
-      document.body.classList.toggle('side-hover', hoverMq.matches);
-      document.body.classList.toggle('side-collapsed', c);
+      const hov = hoverMq.matches;
+      document.body.classList.toggle('side-hover', hov);
+      document.body.classList.toggle('side-collapsed', false);
+      const was = document.body.classList.contains('side-peek');
+      document.body.classList.toggle('side-peek', hov && !c);
+      if (was !== (hov && !c)) followJoin();
     };
     const sideWant = (open, delay) => {
       clearTimeout(sideT);
