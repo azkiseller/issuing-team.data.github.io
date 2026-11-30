@@ -1993,12 +1993,7 @@ html[data-theme="dark"] { --kd-in-bg: rgba(255,255,255,.07); --kd-head: #121B36;
 .kd-in:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .kd-in:disabled { background: transparent; border-style: dashed; box-shadow: none; opacity: .3; }
 /* سرستون جدول ثابت زیر نوار بالا (هنگام اسکرول معلوم باشد هر ستون چیست) */
-@media (min-width: 901px) {
-  .kd-wrap { overflow: clip; }
-  table.kd-table thead { position: sticky; top: 76px; z-index: 4; }
-  table.kd-table thead th { background: var(--kd-head); box-shadow: inset 0 -1px 0 var(--line); }
-  table.kd-table thead th.kd-sh { background: var(--kd-head-sh); }
-}
+/* (جای سرستون چسبان: نسخه‌ی شناور «ابری» با kdFloatHead) */
 /* فاصله‌ی سرتیتر گروه با اولین زیرمجموعه و بین زیرمجموعه‌ها (به هم نچسبند) */
 .side-sub.open { margin: 7px 0 8px; }
 .side-sub-in { gap: 4px; }
@@ -2012,6 +2007,39 @@ html[data-theme="dark"] { --kd-in-bg: rgba(255,255,255,.07); --kd-head: #121B36;
 /* درخت تیم: بعد از باز شدن کامل، کادر/سایه/هایلایت کارت‌های داخلی بریده نشوند */
 .tree-children.open.settled > .tree-children-inner,
 .leaf-detail.open.settled > .leaf-detail-inner { overflow: visible; }
+/* سرستون شناور (ابری) ثبت روزانه: جدا از جدول، معلق زیر نوار بالا، هم‌عرض ستون‌ها */
+.kd-float {
+  position: fixed; z-index: 9; pointer-events: none;
+  opacity: 0; transform: translateY(-10px) scale(.985);
+  transition: opacity .25s ease, transform .35s cubic-bezier(.2,.9,.3,1.2);
+}
+.kd-float.show { opacity: 1; transform: none; }
+.kd-float-t {
+  width: 100%; table-layout: fixed; min-width: 0 !important; margin: 0;
+  border-collapse: separate; border-spacing: 0; border-radius: 20px; overflow: hidden;
+  background: linear-gradient(160deg, rgba(255,255,255,.96), rgba(232,243,255,.94));
+  -webkit-backdrop-filter: blur(22px) saturate(180%); backdrop-filter: blur(22px) saturate(180%);
+  border: 1.5px solid rgba(0,150,255,.45);
+  box-shadow: 0 0 0 6px rgba(0,150,255,.08), 0 22px 44px -10px rgba(15,72,150,.38), 0 6px 14px rgba(15,72,150,.12), inset 0 1px 0 #fff;
+}
+.kd-float.show .kd-float-t { animation: kdFloat 4.5s ease-in-out .4s infinite; }
+@keyframes kdFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+.kd-float-t th { background: transparent !important; border-color: rgba(0,150,255,.16) !important; padding-top: 7px; padding-bottom: 7px; }
+.kd-float-t th.kd-sh { color: var(--accent-strong); background: rgba(0,150,255,.10) !important; }
+html[data-theme="dark"] .kd-float-t {
+  background: linear-gradient(160deg, rgba(26,40,80,.97), rgba(17,29,62,.95));
+  border-color: rgba(80,170,255,.5);
+  box-shadow: 0 0 0 6px rgba(80,170,255,.10), 0 22px 48px -10px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,255,255,.10);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .kd-float-t {
+    background: linear-gradient(160deg, rgba(26,40,80,.97), rgba(17,29,62,.95));
+    border-color: rgba(80,170,255,.5);
+    box-shadow: 0 0 0 6px rgba(80,170,255,.10), 0 22px 48px -10px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,255,255,.10);
+  }
+}
+@media (prefers-reduced-motion: reduce) { .kd-float.show .kd-float-t { animation: none; } }
+.kd-in { font-variant-numeric: normal; }
 
 </style>
 </head>
@@ -4406,7 +4434,7 @@ window.APP_CONFIG = Object.freeze({
   const kdNum = (v) => (v == null || v === '' || isNaN(Number(v)) ? null : Number(v));
   const kdAvg = (arr) => { const a = arr.filter((x) => x != null); return a.length ? a.reduce((s, x) => s + x, 0) / a.length : null; };
   const kdFmtPct = (x) => (x == null ? '—' : `${faDigits(String(Math.round(x)))}٪`);
-  const kdFmtOct = (x) => (x == null ? '—' : faDigits(x.toFixed(2)));
+  const kdFmtOct = (x) => (x == null ? '—' : faDigits(x.toFixed(2)).replace('.', '٫'));
   // رنگ Same Shift مثل شیت: ≥۸۵ سبز پررنگ، ≥۸۱ سبز، کمتر زرد
   const kdSsClass = (x) => (x == null ? '' : x >= 85 ? 'ss-hi' : x >= 81 ? 'ss-mid' : 'ss-lo');
   function kdPeriodDays(startSort) {
@@ -4482,7 +4510,7 @@ window.APP_CONFIG = Object.freeze({
       const off = future || locked;
       const cls = f === 'ss' ? kdSsClass(v) : '';
       return `<td class="num kd-c ${cls}"><input class="kd-in" type="text" inputmode="decimal" dir="ltr" data-kd="${d.sort}|${sh}|${f}"
-        value="${v == null ? '' : esc(String(v))}" placeholder="${off ? '' : f === 'ss' ? '٪' : 'ساعت'}" ${off ? `disabled title="${future ? 'روز هنوز نرسیده' : 'دوره بسته شده'}"` : ''} aria-label="${f === 'ss' ? 'Same Shift' : 'OCT'} ${esc(SHIFT_SHORT[sh])} ${esc(jLabel(d.t))}"></td>`;
+        value="${esc(kdFaVal(v))}" placeholder="${off ? '' : f === 'ss' ? '٪' : 'ساعت'}" ${off ? `disabled title="${future ? 'روز هنوز نرسیده' : 'دوره بسته شده'}"` : ''} aria-label="${f === 'ss' ? 'Same Shift' : 'OCT'} ${esc(SHIFT_SHORT[sh])} ${esc(jLabel(d.t))}"></td>`;
     };
     const body = weeks.map((w, wi) => {
       const rows = w.map((d) => `
@@ -4511,15 +4539,22 @@ window.APP_CONFIG = Object.freeze({
       </div>
       <div class="trend-foot">هر سرگروه فقط شیفت خودش را می‌بیند و تا پایان دوره (۲۰ام) پر می‌کند. Same Shift شاخص = میانگین روزهای ثبت‌شده‌ی همان شیفت. OCT هر هفته = آخرین OCT ثبت‌شده‌ی آن هفته (میانگین دو شیفت)؛ OCT شاخص = میانگین هفته‌ها، که هفته‌ی جاری با آخرین عدد ثبت‌شده‌اش حساب می‌شود، برای همه‌ی سرگروه‌ها یکسان. OCT به ساعت است.</div>`;
     $('kd-period').addEventListener('change', (e) => { state.kdPeriod = e.target.value; renderKpiDaily(); });
+    kdFloatHead();
+    // عددها همان لحظه‌ی تایپ فارسی نوشته شوند (۰-۹ و «٫» به‌جای نقطه)
+    live.querySelectorAll('[data-kd]').forEach((inp) => inp.addEventListener('input', () => {
+      const s = inp.selectionStart, e = inp.selectionEnd;
+      const fa = faDigits(inp.value).replace(/\./g, '٫');
+      if (fa !== inp.value) { inp.value = fa; try { inp.setSelectionRange(s, e); } catch (_) { /* نوع ورودی پشتیبانی نمی‌کند */ } }
+    }));
     live.querySelectorAll('[data-kd]').forEach((inp) => inp.addEventListener('change', async () => {
       const [sort, sh, f] = inp.getAttribute('data-kd').split('|');
       const raw = toEnDigits(inp.value).replace(/٫/g, '.').replace(/[٪%\s]/g, '');
       const v = raw === '' ? null : Number(raw);
-      if (raw !== '' && (isNaN(v) || v < 0 || (f === 'ss' && v > 100) || (f === 'oct' && v > 48))) { toast(f === 'ss' ? 'Same Shift باید عددی بین ۰ تا ۱۰۰ باشد.' : 'OCT را به ساعت وارد کنید (مثلاً 3.5).', 'err'); inp.value = val(Number(sort), sh, f) ?? ''; return; }
+      if (raw !== '' && (isNaN(v) || v < 0 || (f === 'ss' && v > 100) || (f === 'oct' && v > 48))) { toast(f === 'ss' ? 'Same Shift باید عددی بین ۰ تا ۱۰۰ باشد.' : 'OCT را به ساعت وارد کنید (مثلاً 3.5).', 'err'); inp.value = kdFaVal(val(Number(sort), sh, f)); return; }
       inp.disabled = true;
       const { error } = await sb.rpc('kpi_daily_save', { p_date: sort, p_shift: sh, p_field: f === 'ss' ? 'same_shift' : 'oct', p_value: v });
       inp.disabled = false;
-      if (error) { console.error(error); toast(rpcErrorText(error, 'ذخیره نشد.'), 'err'); inp.value = val(Number(sort), sh, f) ?? ''; return; }
+      if (error) { console.error(error); toast(rpcErrorText(error, 'ذخیره نشد.'), 'err'); inp.value = kdFaVal(val(Number(sort), sh, f)); return; }
       const k = `${sort}|${sh}`;
       kd.by[k] = Object.assign({ ss: null, oct: null }, kd.by[k], { [f]: v });
       state.kpiDaily = null; // میانگین‌ها (و OCT هفته از سرور) تازه شود
@@ -4530,6 +4565,55 @@ window.APP_CONFIG = Object.freeze({
       const next = document.querySelector(`[data-kd="${CSS.escape(pos)}"]`);
       if (next) next.closest('tr').classList.add('kd-saved');
     }));
+  }
+  // عدد ذخیره‌شده با رقم فارسی (۳٫۵)
+  function kdFaVal(v) { return v == null ? '' : faDigits(String(v)).replace(/\./g, '٫'); }
+  // سرستون شناور (ابری) جدول ثبت روزانه: وقتی سرستون اصلی زیر نوار بالا می‌رود، نسخه‌ی معلقش
+  // با همان عرض ستون‌ها بالای جدول ظاهر می‌شود تا معلوم باشد هر خانه مال کدام پارامتر است.
+  function kdFloatHead() {
+    if (state.kdFloatOff) state.kdFloatOff();
+    const table = document.querySelector('#kpi-daily-root table.kd-table');
+    if (!table || !table.tHead) return;
+    const fl = document.createElement('div');
+    fl.className = 'kd-float';
+    fl.setAttribute('aria-hidden', 'true');
+    fl.innerHTML = `<table class="perf-table kd-table kd-float-t"><colgroup></colgroup>${table.tHead.outerHTML}</table>`;
+    document.body.appendChild(fl);
+    const cg = fl.querySelector('colgroup');
+    let raf = 0;
+    const sync = () => {
+      raf = 0;
+      if (!document.body.contains(table)) { off(); return; }
+      const top = (document.querySelector('.topbar-wrap') || { getBoundingClientRect: () => ({ bottom: 0 }) }).getBoundingClientRect().bottom + 14;
+      const h = table.tHead.getBoundingClientRect(), r = table.getBoundingClientRect();
+      const show = r.width > 0 && h.top < top - 10 && r.bottom > top + h.height + 60;
+      fl.classList.toggle('show', show);
+      if (!show) return;
+      const cells = [...(table.tBodies[0].querySelector('tr:not(.kd-week)') || { cells: [] }).cells];
+      const ws = cells.map((c) => c.getBoundingClientRect().width.toFixed(1)).join(',');
+      if (cg.dataset.ws !== ws) { cg.dataset.ws = ws; cg.innerHTML = cells.map((c) => `<col style="width:${c.getBoundingClientRect().width}px">`).join(''); }
+      fl.style.top = `${top}px`;
+      fl.style.left = `${r.left}px`;
+      fl.style.width = `${r.width}px`;
+    };
+    const req = () => { if (!raf) raf = requestAnimationFrame(sync); };
+    // جابه‌جایی صفحه/زیرتب یا مخفی شدن جدول هم بدون اسکرول بررسی شود
+    const ro = new ResizeObserver(req);
+    ro.observe(table);
+    const mo = new MutationObserver(req);
+    mo.observe(document.body, { attributes: true, attributeFilter: ['data-view', 'class'] });
+    const off = () => {
+      ro.disconnect(); mo.disconnect();
+      document.removeEventListener('scroll', req, true);
+      window.removeEventListener('resize', req);
+      if (raf) cancelAnimationFrame(raf);
+      fl.remove();
+      if (state.kdFloatOff === off) state.kdFloatOff = null;
+    };
+    document.addEventListener('scroll', req, { capture: true, passive: true });
+    window.addEventListener('resize', req);
+    state.kdFloatOff = off;
+    sync();
   }
   // «شاخص‌ها و مبلغ» با عددهای تازه (بعد از ثبت روزانه)
   async function refreshKpiMain() {
