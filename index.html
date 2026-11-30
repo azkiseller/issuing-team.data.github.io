@@ -2009,6 +2009,9 @@ html[data-theme="dark"] { --kd-in-bg: rgba(255,255,255,.07); --kd-head: #121B36;
 @media (min-width: 901px) {
   body.side-collapsed .side-sub.open { margin: 5px 0 6px; }
 }
+/* درخت تیم: بعد از باز شدن کامل، کادر/سایه/هایلایت کارت‌های داخلی بریده نشوند */
+.tree-children.open.settled > .tree-children-inner,
+.leaf-detail.open.settled > .leaf-detail-inner { overflow: visible; }
 
 </style>
 </head>
@@ -7449,7 +7452,8 @@ parent.postMessage({__sm:1,op:'download',name:a.download,type:b.type||'',data:t}
     const inner = box.firstElementChild;
 
     if (box.classList.contains('open')) {
-      box.classList.remove('open');
+      clearTimeout(box._settleT);
+      box.classList.remove('open', 'settled');
       row.classList.remove('open');
       row.setAttribute('aria-expanded', 'false');
       return;
@@ -7467,6 +7471,9 @@ parent.postMessage({__sm:1,op:'download',name:a.download,type:b.type||'',data:t}
     box.classList.add('open');
     row.classList.add('open');
     row.setAttribute('aria-expanded', 'true');
+    // بعد از تمام شدن انیمیشن باز شدن، برش (overflow) برداشته می‌شه تا کادر، سایه و هایلایت کارت‌ها ناقص نیفتن
+    clearTimeout(box._settleT);
+    box._settleT = setTimeout(() => { if (box.classList.contains('open')) box.classList.add('settled'); }, 460);
   }
 
   $('content-area').addEventListener('click', (e) => {
