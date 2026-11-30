@@ -1982,6 +1982,23 @@ html[data-theme="dark"] #join-edge path.inner { opacity: 1; filter: drop-shadow(
   body.side-collapsed .side-sublink { min-height: 24px; }
   body.side-collapsed .side-user .user-acts button { width: 32px; height: 32px; }
 }
+/* ثبت روزانه: خانه‌های ورودی واضح */
+:root { --kd-in-bg: rgba(255,255,255,.75); --kd-head: #EAF3FF; --kd-head-sh: #D9E9FF; }
+html[data-theme="dark"] { --kd-in-bg: rgba(255,255,255,.07); --kd-head: #121B36; --kd-head-sh: #15294F; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --kd-in-bg: rgba(255,255,255,.07); --kd-head: #121B36; --kd-head-sh: #15294F; } }
+.kd-in { width: 96px; height: 34px; background: var(--kd-in-bg); border: 1.5px solid var(--line); border-radius: 10px;
+  box-shadow: inset 0 1px 3px rgba(15,72,150,.10); font-size: 14px; }
+.kd-in::placeholder { color: var(--ink-faint); font-weight: 500; font-size: 12px; }
+.kd-in:hover:not(:disabled) { border-color: var(--accent); background: var(--kd-in-bg); }
+.kd-in:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.kd-in:disabled { background: transparent; border-style: dashed; box-shadow: none; opacity: .3; }
+/* سرستون جدول ثابت زیر نوار بالا (هنگام اسکرول معلوم باشد هر ستون چیست) */
+@media (min-width: 901px) {
+  .kd-wrap { overflow: clip; }
+  table.kd-table thead { position: sticky; top: 76px; z-index: 4; }
+  table.kd-table thead th { background: var(--kd-head); box-shadow: inset 0 -1px 0 var(--line); }
+  table.kd-table thead th.kd-sh { background: var(--kd-head-sh); }
+}
 
 </style>
 </head>
@@ -4217,12 +4234,12 @@ window.APP_CONFIG = Object.freeze({
     const root = $('kpi-admin-root');
     if (!root) return;
     const period = state.kpiPeriod || (state.kpiPeriod = String(CURRENT_PERIOD.startSort));
-    if (!state.kpiAdmin || state.kpiAdmin.period !== period) {
+    if (!state.kpiAdmin || state.kpiAdmin.period !== period || Date.now() - (state.kpiAdmin.loadedAt || 0) > 60000) {
       root.innerHTML = '<div class="panel"><div class="empty-state">در حال بارگذاری...</div></div>';
       const [data, sh] = await Promise.all([loadKpi(period), sb.from('team_lead_shift').select('profile_id, shift')]);
       const shiftOf = {};
       ((sh && sh.data) || []).forEach((r) => { shiftOf[r.profile_id] = r.shift; });
-      state.kpiAdmin = { ...data, shiftOf };
+      state.kpiAdmin = { ...data, shiftOf, loadedAt: Date.now() };
       state.kpiDraft = null;
     }
     const live = $('kpi-admin-root');
@@ -4452,7 +4469,7 @@ window.APP_CONFIG = Object.freeze({
       const off = future || locked;
       const cls = f === 'ss' ? kdSsClass(v) : '';
       return `<td class="num kd-c ${cls}"><input class="kd-in" type="text" inputmode="decimal" dir="ltr" data-kd="${d.sort}|${sh}|${f}"
-        value="${v == null ? '' : esc(String(v))}" ${off ? `disabled title="${future ? 'روز هنوز نرسیده' : 'دوره بسته شده'}"` : ''} aria-label="${f === 'ss' ? 'Same Shift' : 'OCT'} ${esc(SHIFT_SHORT[sh])} ${esc(jLabel(d.t))}"></td>`;
+        value="${v == null ? '' : esc(String(v))}" placeholder="${off ? '' : f === 'ss' ? '٪' : 'ساعت'}" ${off ? `disabled title="${future ? 'روز هنوز نرسیده' : 'دوره بسته شده'}"` : ''} aria-label="${f === 'ss' ? 'Same Shift' : 'OCT'} ${esc(SHIFT_SHORT[sh])} ${esc(jLabel(d.t))}"></td>`;
     };
     const body = weeks.map((w, wi) => {
       const rows = w.map((d) => `
@@ -4473,7 +4490,7 @@ window.APP_CONFIG = Object.freeze({
       </div>
       ${cards}
       ${locked ? '<div class="kpi-note kd-locked">این دوره بسته شده است؛ اعداد فقط قابل مشاهده‌اند.</div>' : ''}
-      <div class="panel perf-wrap">
+      <div class="panel perf-wrap kd-wrap">
         <table class="perf-table kd-table">
           <thead><tr><th rowspan="2">روز</th>${head1}</tr><tr>${head2}</tr></thead>
           <tbody>${body}</tbody>
@@ -4494,11 +4511,25 @@ window.APP_CONFIG = Object.freeze({
       kd.by[k] = Object.assign({ ss: null, oct: null }, kd.by[k], { [f]: v });
       state.kpiDaily = null; // میانگین‌ها (و OCT هفته از سرور) تازه شود
       state.kpiAdmin = null;
+      refreshKpiMain();
       const pos = inp.getAttribute('data-kd');
       await renderKpiDaily();
       const next = document.querySelector(`[data-kd="${CSS.escape(pos)}"]`);
       if (next) next.closest('tr').classList.add('kd-saved');
     }));
+  }
+  // «شاخص‌ها و مبلغ» با عددهای تازه (بعد از ثبت روزانه)
+  async function refreshKpiMain() {
+    const main = $('kpi-main');
+    if (!main || !state.profile) return;
+    if (state.profile.role === 'team_lead') {
+      const d = await loadKpi(CURRENT_PERIOD.startSort);
+      const m2 = $('kpi-main');
+      if (m2 && d) m2.innerHTML = renderKpiTab(d);
+    } else if ($('kpi-admin-root')) {
+      state.kpiAdmin = null;
+      renderKpiAdmin();
+    }
   }
   // دو بخش صفحه‌ی شاخص‌ها؛ انتخاب از زیرمنوی «شاخص‌های عملکرد» در منوی کناری
   function kpiSubTabsHtml(mainHtml) {
@@ -4613,8 +4644,33 @@ window.APP_CONFIG = Object.freeze({
   function renderPerf() {
     const root = $('perf-root');
     if (!root) return;
-    const range = state.perfRange || 'day';
-    const { bounds, active, idle, withTimeN } = perfRows(range);
+    // بازه فقط با «از تاریخ / تا تاریخ» (پیش‌فرض: دوره‌ی جاری تا امروز)؛ جدول و اکسل هر دو همین بازه
+    if (!state.peFrom) state.peFrom = Number(CURRENT_PERIOD.startSort);
+    if (!state.peTo) state.peTo = TODAY_SORT;
+    const a = state.peFrom, c = state.peTo;
+    const bounds = { from: a, to: c, text: `از ${sortLabel(a)} تا ${sortLabel(c)}` };
+    let raw = null;
+    if (a < Number(CURRENT_PERIOD.startSort)) {
+      // بیرون از دوره‌ی جاری: داده‌ی همان بازه از سرور
+      const key = `${a}-${c}`;
+      if (state.perfRawKey !== key) {
+        if (state.perfRawLoading !== key) {
+          state.perfRawLoading = key;
+          fetchPeriodTargets(a, c).then((rows) => {
+            const by = {};
+            rows.forEach((r) => { (by[r.operator_id] = by[r.operator_id] || []).push(r); });
+            state.perfRaw = by; state.perfRawKey = key; state.perfRawLoading = null;
+            renderPerf();
+          }).catch((e) => { console.error('perf range load failed', e); state.perfRawLoading = null; state.perfRawKey = key; state.perfRaw = {}; renderPerf(); });
+        }
+        root.innerHTML = (SUPERVISOR_ROLES.includes(state.viewerRole) || state.viewerRole === 'team_lead' ? perfExportHtml() : '')
+          + '<div class="panel"><div class="empty-state">در حال دریافت آمار این بازه...</div></div>';
+        bindPerfExport();
+        return;
+      }
+      raw = state.perfRaw;
+    }
+    const { active, idle, withTimeN } = perfRows('custom', raw ? { bounds, raw } : { bounds });
     const showTeam = state.viewerRole !== 'team_lead' || !!(state.partnerOf && state.partnerOf[state.profile && state.profile.id]);
     const cell = (x) => `
       <tr style="--i:${x.i}">
@@ -4627,12 +4683,7 @@ window.APP_CONFIG = Object.freeze({
     const rows = active.concat(idle).map((x, i) => cell(Object.assign(x, { i }))).join('');
     root.innerHTML = `
       ${SUPERVISOR_ROLES.includes(state.viewerRole) || state.viewerRole === 'team_lead' ? perfExportHtml() : ''}
-      <div class="perf-bar">
-        <div class="view-tabs" role="tablist" aria-label="بازه">
-          ${PERF_RANGES.map((r) => `<button type="button" role="tab" data-perf="${r.id}" aria-selected="${r.id === range}">${r.label}</button>`).join('')}
-        </div>
-        <div class="perf-range">${esc(bounds.text)}</div>
-      </div>
+      <div class="perf-bar"><div class="perf-range">${esc(bounds.text)}</div></div>
       <div class="perf-legend" aria-hidden="true">
         <span><i class="good"></i>بهتر (تعداد بیشتر / زمان کمتر)</span><span><i class="warn"></i>متوسط</span><span><i class="bad"></i>ضعیف‌تر</span>
         <span>ترتیب: ۷۵٪ تعداد صدور + ۲۵٪ زمان صدور (زمانِ کم‌صدورها به میانگین گروه نزدیک می‌شود)</span>
@@ -4646,10 +4697,6 @@ window.APP_CONFIG = Object.freeze({
       </div>
       ${active.length ? '' : '<div class="trend-foot">در این بازه هنوز صدوری ثبت نشده است.</div>'}`;
     bindPerfExport();
-    root.querySelectorAll('[data-perf]').forEach((btn) => btn.addEventListener('click', () => {
-      state.perfRange = btn.getAttribute('data-perf');
-      renderPerf();
-    }));
   }
 
 
@@ -5300,14 +5347,16 @@ window.APP_CONFIG = Object.freeze({
           <button type="button" class="bug-del" data-delop="${esc(p.id)}">حذف</button>
         </td>
       </tr>`).join('');
+    const isSupMg = SUPERVISOR_ROLES.includes(me.role);
     root2.innerHTML = `
       ${m.error ? '<div class="panel"><div class="empty-state">خواندن اطلاعات مدیریت تیم ناموفق بود. صفحه را دوباره بارگذاری کنید.</div></div>' : ''}
+      ${isSupMg ? supervisorUsersHtml() + trainingUsersHtml() + teamLeadUsersHtml() : ''}
       <div class="mg-head">
-        <div class="bug-sub">اپراتورهای ${isLead ? 'تیم من' : 'زیرمجموعه'} <span class="mg-count">${formatNum(ops.length)} نفر</span></div>
+        <div class="bug-sub">${isLead ? 'اپراتورهای تیم من' : 'کاربران صدور'} <span class="mg-count">${formatNum(ops.length)} نفر</span></div>
         <div class="mg-tools">
           <input class="tree-search mg-search" id="mg-search" type="search" placeholder="جستجوی نام یا نام کاربری..." value="${esc(q)}" aria-label="جستجوی اپراتور">
           <button type="button" class="mg-btn mg-primary mg-add" id="mg-add">+ افزودن کاربر به تیم</button>
-          ${SUPERVISOR_ROLES.includes(me.role) ? '<button type="button" class="mg-btn mg-primary mg-add" id="tr-add">+ تعریف کاربر Training</button><button type="button" class="mg-btn mg-primary mg-add" id="sv-add">+ تعریف سرپرست</button>' : ''}
+
         </div>
       </div>
       <div class="panel perf-wrap">
@@ -5316,7 +5365,7 @@ window.APP_CONFIG = Object.freeze({
           <tbody>${rows}</tbody></table>` : '<div class="empty-state">اپراتوری پیدا نشد</div>'}
       </div>
       <div class="trend-foot">انتقال، ریست رمز و حذف در سامانه ثبت می‌شود. با حذف، حساب و پروفایل کارشناس پاک می‌شود ولی آمار صدور و حقوقش برای محاسبه‌ی حقوق می‌ماند.</div>
-      ${SUPERVISOR_ROLES.includes(me.role) ? supervisorUsersHtml() + teamLeadUsersHtml() + trainingUsersHtml() : ''}`;
+`;
     bindManagePage(root2);
   }
   function bindManagePage(root) {
@@ -5594,7 +5643,6 @@ window.APP_CONFIG = Object.freeze({
   }
   const sortLabel = (s) => jLabel(sortToJ(s));
   function perfExportHtml() {
-    const pp = prevPeriodInfo();
     if (!state.peFrom) state.peFrom = Number(CURRENT_PERIOD.startSort);
     if (!state.peTo) state.peTo = TODAY_SORT;
     const dateBtn = (id, v, label) => `
@@ -5606,14 +5654,10 @@ window.APP_CONFIG = Object.freeze({
       </div>`;
     return `
       <div class="panel pe-box" id="pe-box">
-        <div class="pe-title">${sideIcon('<path d="M12 3v12M7 10l5 5 5-5M4 20h16"/>')}<span>خروجی اکسل عملکرد و حقوق</span></div>
+        <div class="pe-title">${sideIcon('<path d="M4 5h16M7 12h10M10 19h4"/>')}<span>بازه‌ی تاریخ (جدول و خروجی اکسل)</span></div>
         <div class="pe-fields">
           ${dateBtn('pe-from', state.peFrom, 'از تاریخ')}
           ${dateBtn('pe-to', state.peTo, 'تا تاریخ')}
-          <div class="pe-presets" role="group" aria-label="بازه‌های آماده">
-            <button type="button" class="mg-btn" data-pe="cur">دوره‌ی جاری</button>
-            <button type="button" class="mg-btn" data-pe="prev">دوره‌ی قبل (${esc(pp.label)})</button>
-          </div>
           <button type="button" class="perf-export" id="pe-go">${sideIcon('<path d="M12 3v12M7 10l5 5 5-5M4 20h16"/>')}<span>دانلود اکسل</span></button>
         </div>
         <div class="bug-msg" id="pe-msg" role="status" aria-live="polite"></div>
@@ -5627,17 +5671,13 @@ window.APP_CONFIG = Object.freeze({
       f.querySelector('span').textContent = sortLabel(state.peFrom);
       t.querySelector('span').textContent = sortLabel(state.peTo);
     };
+    // تغییر تاریخ ← جدول عملکرد همان بازه دوباره ساخته می‌شود
     f.addEventListener('click', () => openJalaliPicker(f, { value: state.peFrom, onPick: (v) => {
-      state.peFrom = v; if (state.peTo < v) state.peTo = v; paint(); setMsg('');
+      state.peFrom = v; if (state.peTo < v) state.peTo = v; paint(); setMsg(''); renderPerf();
     } }));
     t.addEventListener('click', () => openJalaliPicker(t, { value: state.peTo, onPick: (v) => {
-      state.peTo = v; if (state.peFrom > v) state.peFrom = v; paint(); setMsg('');
+      state.peTo = v; if (state.peFrom > v) state.peFrom = v; paint(); setMsg(''); renderPerf();
     } }));
-    document.querySelectorAll('[data-pe]').forEach((b) => b.addEventListener('click', () => {
-      const pp = prevPeriodInfo();
-      [state.peFrom, state.peTo] = b.getAttribute('data-pe') === 'prev' ? [pp.startSort, pp.endSort] : [Number(CURRENT_PERIOD.startSort), TODAY_SORT];
-      paint(); setMsg('');
-    }));
     go.addEventListener('click', async () => {
       const a = state.peFrom, c = state.peTo;
       if (a > c) return setMsg('«از تاریخ» باید قبل از «تا تاریخ» باشد.', 'err');
@@ -6182,7 +6222,8 @@ window.APP_CONFIG = Object.freeze({
   function supervisorUsersHtml() {
     const list = (state.manage && state.manage.supervisors) || [];
     return `
-      <div class="bug-sub">سرپرست‌ها <span class="mg-count">${formatNum(list.length)} نفر</span></div>
+      <div class="mg-head mg-sec"><div class="bug-sub">سرپرست‌ها <span class="mg-count">${formatNum(list.length)} نفر</span></div>
+        <button type="button" class="mg-btn mg-primary mg-add" id="sv-add">+ تعریف سرپرست</button></div>
       <div class="panel perf-wrap">
         ${list.length ? `<table class="perf-table mg-table">
           <thead><tr><th>نام</th><th>نام کاربری</th></tr></thead>
@@ -6195,7 +6236,7 @@ window.APP_CONFIG = Object.freeze({
   function teamLeadUsersHtml() {
     const list = (state.manage && state.manage.leads) || [];
     return `
-      <div class="bug-sub">سرگروه‌ها <span class="mg-count">${formatNum(list.length)} نفر</span></div>
+      <div class="mg-head mg-sec"><div class="bug-sub">سرگروه‌ها <span class="mg-count">${formatNum(list.length)} نفر</span></div></div>
       <div class="panel perf-wrap">
         ${list.length ? `<table class="perf-table mg-table">
           <thead><tr><th>نام</th><th>نام کاربری</th><th></th></tr></thead>
@@ -6210,7 +6251,8 @@ window.APP_CONFIG = Object.freeze({
   function trainingUsersHtml() {
     const list = (state.manage && state.manage.training) || [];
     return `
-      <div class="bug-sub">کاربران Training <span class="mg-count">${formatNum(list.length)} نفر</span></div>
+      <div class="mg-head mg-sec"><div class="bug-sub">کاربران Training <span class="mg-count">${formatNum(list.length)} نفر</span></div>
+        <button type="button" class="mg-btn mg-primary mg-add" id="tr-add">+ تعریف کاربر Training</button></div>
       <div class="panel perf-wrap">
         ${list.length ? `<table class="perf-table mg-table">
           <thead><tr><th>نام</th><th>نام کاربری</th><th></th></tr></thead>
