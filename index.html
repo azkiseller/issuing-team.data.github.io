@@ -2797,8 +2797,20 @@ window.APP_CONFIG = Object.freeze({
     applyCollapsed(hoverMq.matches);
     const onHoverMq = () => applyCollapsed(hoverMq.matches);
     if (hoverMq.addEventListener) hoverMq.addEventListener('change', onHoverMq); else hoverMq.addListener(onHoverMq);
-    aside.addEventListener('mouseenter', () => sideWant(true, 220));
-    aside.addEventListener('mouseleave', () => { const f = document.activeElement; if (!(f && aside.contains(f) && f.matches(':focus-visible'))) sideWant(false, 380); });
+    // حساسیت بیشتر: کمی بیرون از لبه‌ی منو هم حساب می‌شود و تأخیر باز شدن کوتاه است
+    let sideIn = false, mmRaf = 0, mmX = 0, mmY = 0;
+    const sideCheck = () => {
+      mmRaf = 0;
+      if (!hoverMq.matches || window.innerWidth < 901) return;
+      const r = aside.getBoundingClientRect();
+      const inside = mmX >= r.left - 16 && mmX <= r.right + 2 && mmY >= r.top - 4 && mmY <= r.bottom + 4;
+      if (inside === sideIn) return;
+      sideIn = inside;
+      if (inside) sideWant(true, 70);
+      else { const f = document.activeElement; if (!(f && aside.contains(f) && f.matches(':focus-visible'))) sideWant(false, 320); }
+    };
+    document.addEventListener('mousemove', (e) => { mmX = e.clientX; mmY = e.clientY; if (!mmRaf) mmRaf = requestAnimationFrame(sideCheck); }, { passive: true });
+    document.documentElement.addEventListener('mouseleave', () => { if (sideIn) { sideIn = false; sideWant(false, 320); } });
     aside.addEventListener('focusin', (e) => { if (e.target.matches(':focus-visible')) sideWant(true, 0); });
     aside.addEventListener('focusout', (e) => { if (!aside.contains(e.relatedTarget) && !aside.matches(':hover')) sideWant(false, 200); });
     $('side-open').addEventListener('click', () => setOpen(true));
@@ -4555,7 +4567,7 @@ window.APP_CONFIG = Object.freeze({
     const periods = kpiPeriods().slice(0, 2);
     live.innerHTML = `
       <div class="mg-head">
-        <div class="bug-sub">ثبت روزانه‌ی OCT و Same Shift ${isSup ? '' : `<span class="mg-count">${esc(SHIFT_LABEL[shifts[0]])}</span>`}
+        <div class="bug-sub">ثبت روزانه آمار (OCT و Same Shift) ${isSup ? '' : `<span class="mg-count">${esc(SHIFT_LABEL[shifts[0]])}</span>`}
           <span class="kd-now">امروز: ${WEEKDAYS_FA[jalaliWeekday(...TODAY)]} ${formatNum(TODAY[2])} ${PERSIAN_MONTHS[TODAY[1] - 1]} ${faDigits(String(TODAY[0]))}</span></div>
         <div class="mg-tools"><select class="tree-search" id="kd-period" aria-label="دوره">${periods.map((p) => `<option value="${p.id}"${p.id === period ? ' selected' : ''}>${esc(p.label)}</option>`).join('')}</select></div>
       </div>
@@ -4677,7 +4689,7 @@ window.APP_CONFIG = Object.freeze({
     if (m) m.hidden = sub !== 'main';
     if (d) d.hidden = sub !== 'daily';
     if (document.body.dataset.view === 'kpi') {
-      $('page-title').textContent = sub === 'daily' ? 'ثبت روزانه‌ی OCT و Same Shift' : 'شاخص‌های عملکرد';
+      $('page-title').textContent = sub === 'daily' ? 'ثبت روزانه آمار' : 'شاخص‌های عملکرد';
       if (sub === 'daily') renderKpiDaily();
     }
   }
