@@ -1944,7 +1944,8 @@ html[data-theme="dark"] { --join-bg: rgba(16,24,48,.5); }
     -webkit-backdrop-filter: blur(26px) saturate(170%); backdrop-filter: blur(26px) saturate(170%);
   }
   body.with-sidebar #join-edge:not([hidden]) {
-    display: block; position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 16; pointer-events: none; overflow: visible;
+    /* هم‌اندازه‌ی شیشه (بدون نوار اسکرول)؛ 100vw در صفحه‌ی راست‌به‌چپ به اندازه‌ی اسکرول‌بار جابه‌جا می‌شد */
+    display: block; position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 16; pointer-events: none; overflow: visible;
   }
   #join-edge path { fill: none; stroke: var(--side-edge); stroke-width: 1; }
   /* خود منو و هدر شفاف؛ شیشه از لایه‌ی مشترک می‌آید */
@@ -1967,6 +1968,20 @@ html[data-theme="dark"] { --join-bg: rgba(16,24,48,.5); }
   filter: drop-shadow(0 0 5px rgba(0, 180, 255, .45)); }
 html[data-theme="dark"] #join-edge path.inner { opacity: 1; filter: drop-shadow(0 0 7px rgba(41, 194, 255, .55)); }
 @media (prefers-reduced-motion: reduce) { .side-sub, .side-sub.open, .side-sub .side-sublink { transition: none; } }
+/* صفحه‌های کوتاه با چند گروه باز: فشرده‌تر تا منو بدون اسکرول جا شود */
+@media (min-width: 901px) and (max-height: 780px) {
+  body.with-sidebar .sidebar { gap: 6px; padding-top: 10px; padding-bottom: 10px; }
+  body.with-sidebar .side-head { min-height: 36px; padding-bottom: 6px; }
+  body.with-sidebar .side-group-title { display: none; }
+  body.with-sidebar .side-link { min-height: 34px; }
+  body.with-sidebar .side-sublink { min-height: 27px; }
+  body.with-sidebar .side-sub.open { margin: 0 0 2px; }
+  body.with-sidebar .side-user { padding: 8px 10px; gap: 4px 8px; }
+  body.with-sidebar .side-user .avatar { width: 34px; height: 34px; font-size: 13px; }
+  body.side-collapsed .side-link { min-height: 34px; }
+  body.side-collapsed .side-sublink { min-height: 24px; }
+  body.side-collapsed .side-user .user-acts button { width: 32px; height: 32px; }
+}
 
 </style>
 </head>
@@ -2502,7 +2517,7 @@ window.APP_CONFIG = Object.freeze({
   // roles: کدام نقش‌ها این بخش را دارند (خالی = همه)
   const SIDE_PAGES = [
     { id: 'overview', label: 'نمای کلی', notFor: ['training'] },
-    { id: 'team', label: 'تیم من', notFor: ['operator'], labels: { training: 'کارشناسان' } },
+    { id: 'team', label: 'تیم من', notFor: ['operator'], labels: { training: 'کارشناسان', team_lead: 'اعضای تیم', supervisor: 'اعضای تیم' } },
     { id: 'companies', label: 'شرکت‌ها', notFor: ['training'] },
     { id: 'perf', label: 'عملکرد تیم', notFor: ['operator', 'training'] },
     { id: 'bugs', label: 'ثبت باگ', only: ['team_lead', 'operator'], labels: { operator: 'باگ‌های من', team_lead: 'باگ‌ها' } },
@@ -2520,7 +2535,7 @@ window.APP_CONFIG = Object.freeze({
   ];
   // سرگروه و سرپرست: بخش‌ها در چند گروه با زیرمجموعه (گروه = سرتیتر؛ با رفتن به یکی از زیرمجموعه‌ها باز می‌شود)
   const NAV_GROUPS = [
-    { key: 'team', label: 'تیم من', page: 'team', icon: 'team', items: ['overview', 'companies', 'manage'] },
+    { key: 'team', label: 'تیم من', page: 'team', icon: 'team', items: ['team', 'overview', 'companies', 'manage'] },
     { key: 'pay', label: 'حقوق فریلنسر', page: 'perf', icon: 'pay', items: ['perf', 'bugs', 'tbugs'] },
     { key: 'kpi', label: 'شاخص‌های عملکرد', page: 'kpi', icon: 'kpi', kpi: true },
     { key: 'slides', label: 'اسلایدساز', page: 'slides', icon: 'slides' },
@@ -2558,22 +2573,29 @@ window.APP_CONFIG = Object.freeze({
     const on = !!(side && head && document.body.classList.contains('with-sidebar') && window.innerWidth >= 901);
     glass.hidden = edge.hidden = !on;
     if (!on) return;
-    const S = side.getBoundingClientRect(), H = head.getBoundingClientRect();
+    // مختصات نسبت به خود لایه‌ها (اسکرول‌بار سمت چپ در صفحه‌ی راست‌به‌چپ مبدأ را جابه‌جا می‌کند)
+    const shift = (R, o) => ({ left: R.left - o.left, right: R.right - o.left, top: R.top - o.top, bottom: R.bottom - o.top });
+    const build = (o) => joinPaths(shift(side.getBoundingClientRect(), o), shift(head.getBoundingClientRect(), o));
+    const g = build(glass.getBoundingClientRect());
+    glass.style.clipPath = `path('${g.d}')`;
+    const e = build(edge.getBoundingClientRect());
+    edge.querySelector('path.outer').setAttribute('d', e.d);
+    edge.querySelector('path.inner').setAttribute('d', e.inner);
+    const c1 = edge.querySelector('.jf1'), c2 = edge.querySelector('.jf2');
+    c1.setAttribute('cx', e.f1[0]); c1.setAttribute('cy', e.f1[1]);
+    c2.setAttribute('cx', e.f2[0]); c2.setAttribute('cy', e.f2[1]);
+  }
+  function joinPaths(S, H) {
     const r = 22, rs = 24, f = 22;
     const top = Math.min(S.top, H.top), hb = H.bottom, sl = S.left;
     const d = `M${H.left + r},${top} H${S.right - rs} A${rs},${rs} 0 0 1 ${S.right},${top + rs} V${S.bottom - rs} A${rs},${rs} 0 0 1 ${S.right - rs},${S.bottom} `
       + `H${sl + rs} A${rs},${rs} 0 0 1 ${sl},${S.bottom - rs} V${hb + f} A${f},${f} 0 0 0 ${sl - f},${hb} `
       + `H${H.left + r} A${r},${r} 0 0 1 ${H.left},${hb - r} V${top + r} A${r},${r} 0 0 1 ${H.left + r},${top} Z`;
-    glass.style.clipPath = `path('${d}')`;
-    edge.querySelector('path.outer').setAttribute('d', d);
     // لبه‌ی داخلی (رو به صفحه): زیر هدر ← قوس ← کنار و پایین منو، با خط آبی
     const inner = `M${H.left},${hb - r} A${r},${r} 0 0 0 ${H.left + r},${hb} H${sl - f} A${f},${f} 0 0 1 ${sl},${hb + f} `
       + `V${S.bottom - rs} A${rs},${rs} 0 0 0 ${sl + rs},${S.bottom} H${S.right - rs} A${rs},${rs} 0 0 0 ${S.right},${S.bottom - rs}`;
-    edge.querySelector('path.inner').setAttribute('d', inner);
-    // دو سر خط آبی محو شود (سمت چپ هدر و پایین منو)
-    const c1 = edge.querySelector('.jf1'), c2 = edge.querySelector('.jf2');
-    c1.setAttribute('cx', H.left); c1.setAttribute('cy', hb - r);
-    c2.setAttribute('cx', S.right); c2.setAttribute('cy', S.bottom - rs);
+    // دو سر خط آبی محو می‌شود (سمت چپ هدر و پایین منو)
+    return { d, inner, f1: [H.left, hb - r], f2: [S.right, S.bottom - rs] };
   }
   function initJoinGlass() {
     const app = $('app-screen');
@@ -2595,16 +2617,19 @@ window.APP_CONFIG = Object.freeze({
     later();
   }
   // باز / بسته بودن زیرمجموعه‌های گروه جاری (با انیمیشن در CSS)
+  function navOpenSet() {
+    if (!state.navOpen) {
+      let saved = [];
+      try { saved = JSON.parse(localStorage.getItem('azki-nav-open') || '[]'); } catch (e) { saved = []; }
+      state.navOpen = new Set(Array.isArray(saved) ? saved : []);
+    }
+    return state.navOpen;
+  }
+  function saveNavOpen() { try { localStorage.setItem('azki-nav-open', JSON.stringify([...navOpenSet()])); } catch (e) {} }
   function syncNavOpen() {
-    const grp = document.body.dataset.navgroup || '';
-    document.querySelectorAll('#sidebar .side-sub').forEach((el) => {
-      const k = el.getAttribute('data-sub-of');
-      el.classList.toggle('open', k === grp && state.navClosed !== k);
-    });
-    document.querySelectorAll('#sidebar .side-link[aria-expanded]').forEach((b) => {
-      const k = b.getAttribute('data-gkey');
-      b.setAttribute('aria-expanded', String(k === grp && state.navClosed !== k));
-    });
+    const open = navOpenSet();
+    document.querySelectorAll('#sidebar .side-sub').forEach((el) => el.classList.toggle('open', open.has(el.getAttribute('data-sub-of'))));
+    document.querySelectorAll('#sidebar .side-link[aria-expanded]').forEach((b) => b.setAttribute('aria-expanded', String(open.has(b.getAttribute('data-gkey')))));
   }
   function usesSidebar(profile) {
     return SUPERVISOR_ROLES.includes(profile.role) || ['team_lead', 'operator', 'training'].includes(profile.role);
@@ -2694,9 +2719,11 @@ window.APP_CONFIG = Object.freeze({
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setOpen(false); });
     aside.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => {
       const gk = b.getAttribute('data-gkey');
-      // سرتیتر گروهی که الان در آن هستیم: فقط زیرمجموعه‌ها باز / بسته شوند
-      if (gk && b.hasAttribute('aria-expanded') && document.body.dataset.navgroup === gk) {
-        state.navClosed = state.navClosed === gk ? null : gk;
+      // سرتیتر گروه دارای زیرمجموعه: فقط باز / بسته می‌شود (چند گروه می‌توانند هم‌زمان باز باشند)
+      if (gk && b.hasAttribute('aria-expanded')) {
+        const open = navOpenSet();
+        if (open.has(gk)) open.delete(gk); else open.add(gk);
+        saveNavOpen();
         syncNavOpen();
         return;
       }
@@ -2743,7 +2770,7 @@ window.APP_CONFIG = Object.freeze({
     const page = state.sidePages.find((p) => p.id === id) || state.sidePages[0];
     document.body.dataset.view = page.id;
     const grp = navGroupOf(page.id);
-    if (document.body.dataset.navgroup !== grp) state.navClosed = null;
+    if (grp && !navOpenSet().has(grp)) { navOpenSet().add(grp); saveNavOpen(); }
     document.body.dataset.navgroup = grp;
     document.querySelectorAll('#sidebar [data-go]').forEach((b) => {
       const gk = b.getAttribute('data-gkey');
@@ -2754,6 +2781,7 @@ window.APP_CONFIG = Object.freeze({
     $('page-title').textContent = page.label;
     syncNavOpen();
     if (page.id === 'kpi') applyKpiSub();
+    else document.querySelectorAll('#sidebar [data-kpisub][aria-current]').forEach((x) => x.removeAttribute('aria-current'));
     if (page.id === 'days') requestAnimationFrame(layoutDaysPath);
     if (page.id === 'tbugs') renderTrainingBugsPage();
     if (page.id === 'msgs') renderMsgsPage();
@@ -4482,8 +4510,9 @@ window.APP_CONFIG = Object.freeze({
   }
   function applyKpiSub() {
     const sub = state.kpiSub === 'daily' ? 'daily' : 'main';
+    const onKpi = document.body.dataset.view === 'kpi';
     document.querySelectorAll('#sidebar [data-kpisub]').forEach((x) => {
-      if (x.getAttribute('data-kpisub') === sub) x.setAttribute('aria-current', 'true'); else x.removeAttribute('aria-current');
+      if (onKpi && x.getAttribute('data-kpisub') === sub) x.setAttribute('aria-current', 'true'); else x.removeAttribute('aria-current');
     });
     const m = $('kpi-main'), d = $('kpi-daily-root');
     if (m) m.hidden = sub !== 'main';
