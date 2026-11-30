@@ -1904,6 +1904,50 @@ html[data-theme="dark"] { --join-bg: rgba(15,23,46,.88); --join-edge: rgba(255,2
     -webkit-mask: radial-gradient(circle at 0 100%, transparent 21.5px, #000 22px); mask: radial-gradient(circle at 0 100%, transparent 21.5px, #000 22px);
   }
 }
+/* منو: متن انتخاب‌شدنی نباشد (با دابل‌کلیک آبی نشود)؛ سرتیترها پررنگ، زیرمجموعه‌ها با وزن عادی */
+.sidebar { -webkit-user-select: none; user-select: none; }
+.sidebar .side-link { font-weight: 800; }
+.sidebar .side-sublink { font-weight: 500; }
+.sidebar .side-sublink[aria-current] { font-weight: 700; }
+/* محل اتصال هدر و منو: بدون blur (لبه‌ی blur خط می‌انداخت) و پس‌زمینه‌ی یکسان، تا یک تکه دیده شود */
+:root { --join-bg: rgba(255,255,255,.42); }
+html[data-theme="dark"] { --join-bg: rgba(16,24,48,.5); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --join-bg: rgba(16,24,48,.5); } }
+@media (min-width: 901px) {
+  /* شیشه‌ای: همان شفافیت و blur برای هر دو؛ نوار بالا خودش blur ندارد (فقط هدر) */
+  body.with-sidebar .sidebar, body.with-sidebar header.topbar, body.with-sidebar header.topbar::after {
+    -webkit-backdrop-filter: blur(26px) saturate(170%); backdrop-filter: blur(26px) saturate(170%);
+  }
+  body.with-sidebar .topbar-wrap { -webkit-backdrop-filter: none; backdrop-filter: none; background: none; }
+}
+@media (min-width: 901px) {
+  /* هدر دقیقاً لبه‌به‌لبه‌ی منو (بدون هم‌پوشانی، که در حالت شیشه‌ای خط می‌انداخت) */
+  body.with-sidebar header.topbar { margin-inline-start: 0; }
+}
+@media (min-width: 901px) {
+  /* سایه‌ی منو روی هدر نیفتد (درز روشن/تیره‌ی محل اتصال) */
+  body.with-sidebar .topbar-wrap { z-index: 25; }
+}
+
+/* ---------- هدر + منو: یک شیشه‌ی یکپارچه (لایه‌ی #join-glass به شکل L، از app.js) ---------- */
+#join-glass, #join-edge { display: none; }
+@media (min-width: 901px) {
+  body.with-sidebar #join-glass:not([hidden]) {
+    display: block; position: fixed; inset: 0; z-index: 15; pointer-events: none;
+    background: var(--side-glass);
+    -webkit-backdrop-filter: blur(26px) saturate(170%); backdrop-filter: blur(26px) saturate(170%);
+  }
+  body.with-sidebar #join-edge:not([hidden]) {
+    display: block; position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 16; pointer-events: none; overflow: visible;
+  }
+  #join-edge path { fill: none; stroke: var(--side-edge); stroke-width: 1; }
+  /* خود منو و هدر شفاف؛ شیشه از لایه‌ی مشترک می‌آید */
+  body.with-sidebar .sidebar, body.with-sidebar header.topbar {
+    background: transparent !important; border: 0 !important; box-shadow: none !important;
+    -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+  }
+  body.with-sidebar header.topbar::after { display: none; }
+}
 
 </style>
 </head>
@@ -2486,6 +2530,40 @@ window.APP_CONFIG = Object.freeze({
   const sidePagesFor = (role) => SIDE_PAGES.filter((p) => (!p.only || p.only.includes(role)) && !(p.notFor || []).includes(role))
     .map((p) => (p.labels && p.labels[role] ? Object.assign({}, p, { label: p.labels[role] }) : p));
   const sideIcon = (name) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${name}</svg>`;
+  // شیشه‌ی یکپارچه‌ی هدر + منو (دسکتاپ): یک لایه‌ی شیشه‌ای به شکل L با گوشه‌ی هلالی داخلی، پشت هر دو؛
+  // چون هر کدام جدا blur می‌شدند، رنگ در محل اتصال پله می‌خورد.
+  function updateJoinGlass() {
+    const glass = $('join-glass'), edge = $('join-edge');
+    if (!glass || !edge) return;
+    const side = $('sidebar'), head = document.querySelector('header.topbar');
+    const on = !!(side && head && document.body.classList.contains('with-sidebar') && window.innerWidth >= 901);
+    glass.hidden = edge.hidden = !on;
+    if (!on) return;
+    const S = side.getBoundingClientRect(), H = head.getBoundingClientRect();
+    const r = 22, rs = 24, f = 22;
+    const top = Math.min(S.top, H.top), hb = H.bottom, sl = S.left;
+    const d = `M${H.left + r},${top} H${S.right - rs} A${rs},${rs} 0 0 1 ${S.right},${top + rs} V${S.bottom - rs} A${rs},${rs} 0 0 1 ${S.right - rs},${S.bottom} `
+      + `H${sl + rs} A${rs},${rs} 0 0 1 ${sl},${S.bottom - rs} V${hb + f} A${f},${f} 0 0 0 ${sl - f},${hb} `
+      + `H${H.left + r} A${r},${r} 0 0 1 ${H.left},${hb - r} V${top + r} A${r},${r} 0 0 1 ${H.left + r},${top} Z`;
+    glass.style.clipPath = `path('${d}')`;
+    edge.querySelector('path').setAttribute('d', d);
+  }
+  function initJoinGlass() {
+    const app = $('app-screen');
+    if (!app || $('join-glass')) return;
+    app.insertAdjacentHTML('afterbegin', '<div id="join-glass" aria-hidden="true"></div><svg id="join-edge" aria-hidden="true"><path/></svg>');
+    let raf = 0;
+    const later = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(updateJoinGlass); };
+    window.addEventListener('resize', later);
+    window.addEventListener('scroll', later, { passive: true });
+    if (window.ResizeObserver) {
+      const ro = new ResizeObserver(later);
+      ['sidebar'].forEach((id) => { const el = $(id); if (el) ro.observe(el); });
+      const h = document.querySelector('header.topbar'); if (h) ro.observe(h);
+    }
+    document.addEventListener('transitionend', later);
+    later();
+  }
   function usesSidebar(profile) {
     return SUPERVISOR_ROLES.includes(profile.role) || ['team_lead', 'operator', 'training'].includes(profile.role);
   }
@@ -2589,6 +2667,7 @@ window.APP_CONFIG = Object.freeze({
     try { saved = localStorage.getItem('azki-side-page'); } catch (e) {}
     setSidePage(state.sidePages.some((p) => p.id === saved && !p.needsData) ? saved : 'overview');
     state.pendingSidePage = saved; // «شاخص‌ها» بعد از رسیدن داده معلوم می‌شود
+    initJoinGlass();
   }
   // سرگروه: «شاخص‌های عملکرد» فقط وقتی داده دارد در منو دیده می‌شود
   function syncKpiNav(has) {
