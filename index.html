@@ -1969,7 +1969,7 @@ html[data-theme="dark"] { --join-bg: rgba(16,24,48,.5); }
 html[data-theme="dark"] #join-edge path.inner { opacity: 1; filter: drop-shadow(0 0 7px rgba(41, 194, 255, .55)); }
 @media (prefers-reduced-motion: reduce) { .side-sub, .side-sub.open, .side-sub .side-sublink { transition: none; } }
 /* صفحه‌های کوتاه با چند گروه باز: فشرده‌تر تا منو بدون اسکرول جا شود */
-@media (min-width: 901px) and (max-height: 780px) {
+@media (min-width: 901px) and (max-height: 900px) {
   body.with-sidebar .sidebar { gap: 6px; padding-top: 10px; padding-bottom: 10px; }
   body.with-sidebar .side-head { min-height: 36px; padding-bottom: 6px; }
   body.with-sidebar .side-group-title { display: none; }
@@ -1997,7 +1997,7 @@ html[data-theme="dark"] { --kd-in-bg: rgba(255,255,255,.07); --kd-head: #121B36;
 /* فاصله‌ی سرتیتر گروه با اولین زیرمجموعه و بین زیرمجموعه‌ها (به هم نچسبند) */
 .side-sub.open { margin: 7px 0 8px; }
 .side-sub-in { gap: 4px; }
-@media (min-width: 901px) and (max-height: 780px) {
+@media (min-width: 901px) and (max-height: 900px) {
   body.with-sidebar .side-sub.open { margin: 6px 0 6px; }
   body.with-sidebar .side-sub-in { gap: 3px; }
 }
@@ -2135,6 +2135,13 @@ html[data-theme="dark"] .side-sub-in::before { opacity: 1; box-shadow: 0 0 8px r
 /* پایین منوی کناری: فقط «تغییر رمز» و «خروج» */
 .side-user.side-acts-only { display: block; padding: 0; background: none !important; border: 0 !important; -webkit-backdrop-filter: none; backdrop-filter: none; }
 .side-user.side-acts-only .user-acts { margin: 0; padding-top: 12px; border-top: 1px solid var(--side-edge); }
+/* صفحه‌های خیلی کوتاه: چهار گروه باز (با زیرمنوی «پیام آماده») بدون اسکرول جا شود */
+@media (min-width: 901px) and (max-height: 740px) {
+  body.with-sidebar .side-link { min-height: 32px; }
+  body.with-sidebar .side-sublink { min-height: 25px; }
+  body.with-sidebar .side-sub.open { margin: 3px 0 4px; }
+  body.with-sidebar .side-sub-in { gap: 2px; }
+}
 
 </style>
 </head>
@@ -2686,13 +2693,19 @@ window.APP_CONFIG = Object.freeze({
     { id: 'main', label: 'شاخص‌ها و مبلغ', icon: '<circle cx="12" cy="12" r="8.5"/><path d="M14.8 9.2c-.5-.9-1.5-1.4-2.8-1.4-1.6 0-2.7.8-2.7 2s1 1.7 2.7 2.1c1.7.4 2.8 1 2.8 2.3s-1.2 2.1-2.8 2.1c-1.4 0-2.5-.6-3-1.6M12 6.2v1.6M12 16.3v1.5"/>' },
     { id: 'daily', label: 'ثبت روزانه', icon: '<rect x="3.5" y="4.5" width="17" height="16" rx="2"/><path d="M3.5 9.5h17M8 2.5v4M16 2.5v4M8.5 14.5l2 2 4-4"/>' },
   ];
+  // زیربخش‌های «پیام آماده» در منوی کناری (سرگروه و سرپرست؛ کارشناس فقط «تولید پیام» را دارد)
+  const PM_SUBS = [
+    { id: 'gen', label: 'تولید پیام', icon: '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.5 4v-4A1.5 1.5 0 0 1 4 14.5z"/><path d="M12 6.5v6M9 9.5h6"/>' },
+    { id: 'logs', label: 'گزارش استفاده', icon: '<path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/>' },
+    { id: 'tpls', label: 'مدیریت قالب‌ها', icon: '<rect x="4" y="3.5" width="16" height="17" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>' },
+  ];
   // سرگروه و سرپرست: بخش‌ها در چند گروه با زیرمجموعه (گروه = سرتیتر؛ با رفتن به یکی از زیرمجموعه‌ها باز می‌شود)
   const NAV_GROUPS = [
     { key: 'team', label: 'تیم من', page: 'team', icon: 'team', items: ['team', 'overview', 'companies', 'manage'] },
     { key: 'pay', label: 'حقوق فریلنسر', page: 'perf', icon: 'pay', items: ['perf', 'bugs', 'tbugs'] },
     { key: 'kpi', label: 'شاخص‌های عملکرد', page: 'kpi', icon: 'kpi', kpi: true },
     { key: 'slides', label: 'اسلایدساز', page: 'slides', icon: 'slides' },
-    { key: 'msgs', label: 'پیام آماده', page: 'msgs', icon: 'msgs' },
+    { key: 'msgs', label: 'پیام آماده', page: 'msgs', icon: 'msgs', pm: true },
   ];
   const usesNavGroups = (role) => role === 'team_lead' || SUPERVISOR_ROLES.includes(role);
   const navGroupOf = (pageId) => {
@@ -2707,9 +2720,10 @@ window.APP_CONFIG = Object.freeze({
     }
     return NAV_GROUPS.filter((g) => has(g.page)).map((g) => {
       const pg = state.sidePages.find((p) => p.id === g.page);
-      const head = `<button type="button" class="side-link" data-go="${g.page}" data-gkey="${g.key}"${g.items || g.kpi ? ' aria-expanded="false"' : ''} title="${esc(g.label)}"${pg.needsData ? ' hidden' : ''}>${sideIcon(SIDE_ICONS[g.icon])}<span>${esc(g.label)}</span>${g.items || g.kpi ? `<i class="side-caret" aria-hidden="true">${sideIcon('<path d="M15 6l-6 6 6 6"/>')}</i>` : ''}</button>`;
+      const head = `<button type="button" class="side-link" data-go="${g.page}" data-gkey="${g.key}"${g.items || g.kpi || g.pm ? ' aria-expanded="false"' : ''} title="${esc(g.label)}"${pg.needsData ? ' hidden' : ''}>${sideIcon(SIDE_ICONS[g.icon])}<span>${esc(g.label)}</span>${g.items || g.kpi || g.pm ? `<i class="side-caret" aria-hidden="true">${sideIcon('<path d="M15 6l-6 6 6 6"/>')}</i>` : ''}</button>`;
       let subs = '';
       if (g.kpi) subs = KPI_SUBS.map((x) => `<button type="button" class="side-sublink" data-kpisub="${x.id}" title="${esc(x.label)}">${sideIcon(x.icon)}<span>${esc(x.label)}</span></button>`).join('');
+      else if (g.pm) subs = PM_SUBS.map((x) => `<button type="button" class="side-sublink" data-pmsub="${x.id}" title="${esc(x.label)}">${sideIcon(x.icon)}<span>${esc(x.label)}</span></button>`).join('');
       else if (g.items) subs = g.items.filter(has).map((id) => `<button type="button" class="side-sublink" data-go="${id}" title="${esc(label(id))}">${sideIcon(SIDE_ICONS[id])}<span>${esc(label(id))}</span></button>`).join('');
       return head + (subs ? `<div class="side-sub" data-sub-of="${g.key}"${g.kpi ? ' id="side-sub-kpi"' : ''}${pg.needsData ? ' hidden' : ''}><div class="side-sub-in">${subs}</div></div>` : '');
     }).join('');
@@ -2930,6 +2944,15 @@ window.APP_CONFIG = Object.freeze({
       setOpen(false);
       window.scrollTo(0, 0);
     }));
+    aside.querySelectorAll('[data-pmsub]').forEach((b) => b.addEventListener('click', () => {
+      const s = pmState();
+      s.tab = b.getAttribute('data-pmsub');
+      if (s.tab === 'gen') s.cat = null;
+      if (s.tab === 'logs') s.logs = null; // هر بار تازه
+      if (document.body.dataset.view === 'msgs') { applyPmSub(); renderMsgsPage(); } else setSidePage('msgs');
+      setOpen(false);
+      window.scrollTo(0, 0);
+    }));
     aside.querySelectorAll('[data-kpisub]').forEach((b) => b.addEventListener('click', () => {
       state.kpiSub = b.getAttribute('data-kpisub');
       try { localStorage.setItem('azki-kpi-sub', state.kpiSub); } catch (e) {}
@@ -2983,7 +3006,8 @@ window.APP_CONFIG = Object.freeze({
     else document.querySelectorAll('#sidebar [data-kpisub][aria-current]').forEach((x) => x.removeAttribute('aria-current'));
     if (page.id === 'days') requestAnimationFrame(layoutDaysPath);
     if (page.id === 'tbugs') renderTrainingBugsPage();
-    if (page.id === 'msgs') renderMsgsPage();
+    if (page.id === 'msgs') { applyPmSub(); renderMsgsPage(); }
+    else document.querySelectorAll('#sidebar [data-pmsub][aria-current]').forEach((x) => x.removeAttribute('aria-current'));
     if (page.id === 'slides') renderSlidesPage();
     try { localStorage.setItem('azki-side-page', page.id); } catch (e) {}
   }
@@ -6668,12 +6692,23 @@ window.APP_CONFIG = Object.freeze({
     if (!live) return;
     const admin = pmIsAdmin();
     if (!admin) s.tab = 'gen';
-    const tabs = admin ? `<div class="pm-tabs" role="tablist">${[['gen', 'تولید پیام'], ['logs', 'گزارش استفاده'], ['tpls', 'مدیریت قالب‌ها']]
+    applyPmSub();
+    // سرگروه/سرپرست: سه بخش در زیرمنوی «پیام آماده» در منوی کناری است؛ تب داخل صفحه فقط اگر آن منو نباشد
+    const tabs = admin && !(state.sidebar && usesNavGroups(state.profile.role)) ? `<div class="pm-tabs" role="tablist">${[['gen', 'تولید پیام'], ['logs', 'گزارش استفاده'], ['tpls', 'مدیریت قالب‌ها']]
       .map(([k, v]) => `<button type="button" role="tab" class="pm-tab${s.tab === k ? ' on' : ''}" aria-selected="${s.tab === k}" data-pmtab="${k}">${v}</button>`).join('')}</div>` : '';
     const body = s.err ? '<div class="panel"><div class="empty-state">خواندن قالب‌ها ناموفق بود. صفحه را دوباره بارگذاری کنید.</div></div>'
       : s.tab === 'logs' ? pmLogsHtml() : s.tab === 'tpls' ? pmTemplatesHtml() : pmGenHtml();
     live.innerHTML = tabs + body;
     pmBind(live);
+  }
+  // زیرمنوی جاری «پیام آماده» در منوی کناری + عنوان صفحه
+  function applyPmSub() {
+    const s = pmState();
+    const on = document.body.dataset.view === 'msgs';
+    document.querySelectorAll('#sidebar [data-pmsub]').forEach((x) => {
+      if (on && x.getAttribute('data-pmsub') === s.tab) x.setAttribute('aria-current', 'true'); else x.removeAttribute('aria-current');
+    });
+    if (on && pmIsAdmin()) $('page-title').textContent = s.tab === 'gen' ? 'پیام آماده' : (PM_SUBS.find((x) => x.id === s.tab) || {}).label || 'پیام آماده';
   }
   function pmGenHtml() {
     const s = pmState();
