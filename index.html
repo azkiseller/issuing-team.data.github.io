@@ -2117,6 +2117,24 @@ html[data-theme="dark"] .kd-float-t {
 }
 html[data-theme="dark"] .side-sub-in::before { opacity: 1; box-shadow: 0 0 8px rgba(41, 194, 255, .6); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .side-sub-in::before { opacity: 1; box-shadow: 0 0 8px rgba(41, 194, 255, .6); } }
+/* بارگذاری اول: پیام «در حال به‌روزرسانی» به‌جای اسکلت کارت‌ها */
+.app-loading { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+  min-height: 46vh; text-align: center; color: var(--ink-soft); animation: app-loading-in .3s ease both .15s; }
+.app-loading b { font-size: 15px; font-weight: 800; color: var(--ink); }
+.app-loading small { font-size: 12.5px; color: var(--ink-faint); }
+.app-loading-spin { width: 34px; height: 34px; margin-bottom: 6px; border-radius: 50%;
+  border: 3px solid var(--accent-soft); border-top-color: var(--accent); animation: app-spin .8s linear infinite; }
+@keyframes app-spin { to { transform: rotate(360deg); } }
+@keyframes app-loading-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .app-loading-spin { animation-duration: 2.4s; } }
+/* نام و نقش کاربر در هدر (جای «آخرین به‌روزرسانی») */
+.top-ident { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+.top-ident .user-name { font-size: 13.5px; font-weight: 800; color: var(--ink); }
+.top-ident .role-badge { margin: 0; }
+@media (max-width: 560px) { .top-ident .user-name { font-size: 12.5px; } }
+/* پایین منوی کناری: فقط «تغییر رمز» و «خروج» */
+.side-user.side-acts-only { display: block; padding: 0; background: none !important; border: 0 !important; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.side-user.side-acts-only .user-acts { margin: 0; padding-top: 12px; border-top: 1px solid var(--side-edge); }
 
 </style>
 </head>
@@ -2580,7 +2598,7 @@ window.APP_CONFIG = Object.freeze({
 
     $('login-screen').hidden = true;
     $('app-screen').hidden = false;
-    showSkeleton(4);
+    showSkeleton();
 
     const userId = sessionData.session.user.id;
     // قطعی لحظه‌ای شبکه (مثلاً عوض شدن VPN) جواب بدون کد می‌دهد؛ چند بار با فاصله دوباره امتحان می‌شود
@@ -2815,8 +2833,23 @@ window.APP_CONFIG = Object.freeze({
     acts.append(pwBtn, outBtn);
     userBox.appendChild(acts);
     if (['operator', 'team_lead', 'supervisor', 'training'].includes(profile.role)) {
-      // اپراتور، سرگروه و سرپرست: کارت پروفایل پایین منوی کناری (پایین سمت راست صفحه)
-      userBox.className = 'side-user';
+      // اپراتور، سرگروه، سرپرست و Training: نام و نقش (بدون دایره‌ی آواتار) در هدر به‌جای «آخرین به‌روزرسانی»؛
+      // پایین منوی کناری فقط دکمه‌های «تغییر رمز» و «خروج». زمان آخرین به‌روزرسانی در title نام می‌ماند.
+      const ident = document.createElement('div');
+      ident.className = 'top-ident';
+      ident.id = 'top-ident';
+      const pick = (id) => userBox.querySelector(`#${id}`); // userBox هنوز در صفحه نیست؛ getElementById پیدایش نمی‌کند
+      ident.append(pick('user-name'), pick('user-role'));
+      const note = $('sync-note');
+      note.parentNode.insertBefore(ident, note);
+      note.hidden = true;
+      const keep = document.createElement('div');
+      keep.hidden = true; // آواتار و «گروه/سرگروه» (برای کدهای دیگر) پنهان نگه داشته می‌شوند
+      keep.append(pick('user-avatar'), pick('user-group-info'));
+      ident.appendChild(keep);
+      userBox.textContent = '';
+      userBox.appendChild(acts);
+      userBox.className = 'side-user side-acts-only';
       aside.appendChild(userBox);
     } else {
       document.querySelector('.topbar-right').appendChild(userBox);
@@ -2986,6 +3019,12 @@ window.APP_CONFIG = Object.freeze({
     note.textContent = syncAt
       ? `آخرین به‌روزرسانی: ${new Date(syncAt).toLocaleString('fa-IR', { timeZone: 'Asia/Tehran' })}`
       : '';
+    const ident = $('top-ident');
+    if (ident) {
+      // «گروه / سرگروه» (اپراتور) و زمان آخرین به‌روزرسانی گم نشوند: در راهنمای روی نام
+      const grp = ($('user-group-info') || {}).textContent || '';
+      ident.title = [grp, note.textContent].filter(Boolean).join('\n');
+    }
     state.syncAt = syncAt;
     renderStaleBanner();
     return { changedAt, fromSort };
@@ -3045,11 +3084,13 @@ window.APP_CONFIG = Object.freeze({
     markChanges(before);
   }
 
-  // --- اسکلت بارگذاری: شکل کارت‌ها و ردیف‌ها به‌جای متن «در حال بارگذاری»
-  function showSkeleton(cards) {
-    $('summary-row').innerHTML = Array.from({ length: cards }, () => '<div class="sk sk-card" aria-hidden="true"></div>').join('');
-    $('content-area').innerHTML = `<div class="sk-list" role="status" aria-label="در حال بارگذاری">${
-      Array.from({ length: 6 }, (_, i) => `<div class="sk sk-row" style="--w:${88 - i * 7}%"></div>`).join('')}</div>`;
+  // --- بارگذاری اول: به‌جای کارت‌ها و ردیف‌های خالی (اسکلت)، یک پیام کوتاه «در حال به‌روزرسانی»
+  function showSkeleton() {
+    $('summary-row').innerHTML = '';
+    $('content-area').innerHTML = `<div class="app-loading" role="status" aria-live="polite">
+      <span class="app-loading-spin" aria-hidden="true"></span>
+      <b>در حال به‌روزرسانی اطلاعات…</b>
+      <small>چند لحظه صبر کنید</small></div>`;
   }
 
   // --- نشانه‌ی تغییر در تازه‌سازی خودکار: عددی که عوض شده لحظه‌ای سبز/قرمز می‌شود و فلش ↑↓ می‌گیرد
@@ -7065,7 +7106,7 @@ parent.postMessage({__sm:1,op:'download',name:a.download,type:b.type||'',data:t}
   }
   async function renderManagerialView(profile, { silent = false, changedFrom = null } = {}) {
     const content = $('content-area');
-    if (!silent && !content.querySelector('.sk')) showSkeleton(4);
+    if (!silent && !content.querySelector('.app-loading')) showSkeleton();
 
     // هر سه کوئری توسط RLS به «خود کاربر + زیرمجموعه‌اش» محدود می‌شن
     const [profilesRes, targetsRes, statusRes, companyRes, scopeRes, partnerRes, hourlyRes, kpiRes, companyTimeRes, hourlyCoRes] = await Promise.all([
