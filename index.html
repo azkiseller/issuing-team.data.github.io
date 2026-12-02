@@ -2142,6 +2142,16 @@ html[data-theme="dark"] .side-sub-in::before { opacity: 1; box-shadow: 0 0 8px r
   body.with-sidebar .side-sub.open { margin: 3px 0 4px; }
   body.with-sidebar .side-sub-in { gap: 2px; }
 }
+/* لوگوی منو هم‌قد هدر: لوگو هم‌تراز عنوان صفحه و خط زیرش دقیقاً روی خط پایین هدر (هدر ۶۴px) */
+@media (min-width: 901px) {
+  body.with-sidebar .side-head {
+    box-sizing: border-box; height: 64px; min-height: 64px; flex-shrink: 0;
+    margin-top: -18px; padding-top: 0; padding-bottom: 0; align-items: center;
+  }
+}
+@media (min-width: 901px) and (max-height: 900px) {
+  body.with-sidebar .side-head { margin-top: -10px; padding-top: 0; padding-bottom: 0; min-height: 64px; }
+}
 
 </style>
 </head>
@@ -7109,6 +7119,28 @@ parent.postMessage({__sm:1,op:'download',name:a.download,type:b.type||'',data:t}
       const l = document.createElement('a');
       l.href = url; l.download = name; document.body.appendChild(l); l.click(); l.remove();
       setTimeout(() => URL.revokeObjectURL(url), 4000);
+      return;
+    }
+    // درخواست از قاب: دریافت Google Slides (PPTX) با تابع سرور slides-export و نشست همین کاربر
+    if (d.op === 'req' && typeof d.rid === 'string') {
+      const reply = (msg, transfer) => { try { frame.contentWindow.postMessage(Object.assign({ __sm: 1, op: 'res', rid: d.rid }, msg), '*', transfer || []); } catch (er) { console.error(er); } };
+      if (d.kind === 'gslides') {
+        const id = String((d.payload && d.payload.id) || '');
+        if (!/^[\w-]{15,80}$/.test(id)) { reply({ ok: false, error: 'شناسه‌ی Google Slides معتبر نیست.' }); return; }
+        (async () => {
+          try {
+            const { data: ses } = await sb.auth.getSession();
+            const tok = ses && ses.session && ses.session.access_token;
+            if (!tok) throw new Error('نشست ورود پیدا نشد؛ صفحه را دوباره باز کنید.');
+            const r = await fetch(`${cfg.SUPABASE_URL}/functions/v1/slides-export?id=${encodeURIComponent(id)}`, { headers: { Authorization: `Bearer ${tok}`, apikey: cfg.SUPABASE_ANON_KEY } });
+            if (!r.ok) { let m = ''; try { m = (await r.json()).error; } catch (er) { /* پاسخ JSON نبود */ } throw new Error(m || `دریافت ممکن نشد (کد ${r.status}).`); }
+            const buf = await r.arrayBuffer();
+            reply({ ok: true, data: buf }, [buf]);
+          } catch (er) { reply({ ok: false, error: er.message || 'دریافت از Google Slides ممکن نشد.' }); }
+        })();
+        return;
+      }
+      reply({ ok: false, error: 'درخواست ناشناخته' });
       return;
     }
     if (d.op !== 'save' || d.key !== SLIDES_KEY || !state.profile) return;
