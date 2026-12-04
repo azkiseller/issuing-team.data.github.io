@@ -1793,13 +1793,16 @@ body.with-sidebar[data-view="bugs"] main { max-width: 1440px; }
 /* اسلایدساز */
 body.with-sidebar[data-view="slides"] main { max-width: none; }
 .sl-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
-.sl-note { font-size: 12px; color: var(--ink-faint); }
+.sl-note { font-size: 12px; color: var(--ink-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1 1 200px; }
+.sl-acts .mg-btn { padding-block: 6px; font-size: 12.5px; }
 .sl-acts { display: flex; gap: 8px; align-items: center; }
 .sl-up { cursor: pointer; display: inline-flex; align-items: center; }
-.sl-frame { display: block; width: 100%; height: calc(100vh - 170px); min-height: 620px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: #fff; box-shadow: var(--shadow-card); }
-.sl-root:fullscreen { background: var(--bg-solid, #0C1226); padding: 0; }
+/* اسلایدساز جزئی از خود داشبورد دیده شود: قاب بی‌حاشیه و شفاف، پنل‌های شیشه‌ای را خود ابزار می‌کشد */
+.sl-frame { display: block; width: 100%; height: calc(100vh - 150px); min-height: 600px; border: 0; border-radius: var(--radius-lg); background: transparent; color-scheme: light; }
+.sl-root:fullscreen { padding: 10px; background: radial-gradient(620px 520px at 12% -8%, rgba(0,180,255,.45), transparent 62%), radial-gradient(680px 540px at 106% 6%, rgba(124,92,224,.32), transparent 62%), linear-gradient(160deg, #CDE8FF 0%, #EAF4FE 45%, #FFFFFF 100%); }
+html[data-theme="dark"] .sl-root:fullscreen { background: radial-gradient(620px 520px at 12% -8%, rgba(0,180,255,.28), transparent 60%), radial-gradient(680px 540px at 106% 6%, rgba(76,141,255,.24), transparent 60%), linear-gradient(135deg, #05070f 0%, #060a16 55%, #04070d 100%); }
 .sl-root:fullscreen .sl-bar { display: none; }
-.sl-root:fullscreen .sl-frame { height: 100vh; min-height: 0; border: 0; border-radius: 0; }
+.sl-root:fullscreen .sl-frame { height: calc(100vh - 20px); min-height: 0; }
 .sl-empty-act { margin-top: 14px; }
 /* منوی کناری جمع‌وجورتر: با زیاد شدن بخش‌ها بدون اسکرول جا شود */
 .side-nav { gap: 2px; }
@@ -6941,7 +6944,7 @@ window.APP_CONFIG = Object.freeze({
   const SLIDES_FILE = 'slides.html';
   const SLIDES_KEY = 'sm.v1';
   // جای localStorage داخل قاب (که در sandbox در دسترس نیست): داده‌ی ذخیره‌شده از قبل در قاب گذاشته می‌شود و هر تغییر به داشبورد فرستاده می‌شود
-  const slidesShim = (init) => `(function(){var m={};var d=${init};if(d!==null)m['${SLIDES_KEY}']=d;
+  const slidesShim = (init, theme) => `(function(){window.__SM_EMBED={theme:'${theme === 'dark' ? 'dark' : 'light'}'};var m={};var d=${init};if(d!==null)m['${SLIDES_KEY}']=d;
 function s(k,v){parent.postMessage({__sm:1,op:'save',key:String(k),value:v},'*');}
 var ls={getItem:function(k){k=String(k);return Object.prototype.hasOwnProperty.call(m,k)?m[k]:null;},setItem:function(k,v){k=String(k);v=String(v);m[k]=v;s(k,v);},
 removeItem:function(k){k=String(k);delete m[k];s(k,null);},clear:function(){m={};},key:function(i){return Object.keys(m)[i]||null;}};
@@ -7040,10 +7043,10 @@ parent.postMessage({__sm:1,op:'download',name:a.download,type:b.type||'',data:t}
       return;
     }
     const init = JSON.stringify(typeof saved === 'string' ? saved : null).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
-    const html = tool.replace(/<head>/i, `<head><script>${slidesShim(init)}<\/script>`);
+    const html = tool.replace(/<head>/i, `<head><script>${slidesShim(init, document.documentElement.getAttribute('data-theme'))}<\/script>`);
     root.innerHTML = `
       <div class="sl-bar">
-        <span class="sl-note">ارائه‌ی پیش‌فرض را اصلاح کنید؛ تغییرات فقط روی همین سیستم (همین مرورگر) ذخیره می‌شود. برای نگه داشتن یا فرستادن، از منوی «خروجی» فایل HTML بگیرید.</span>
+        <span class="sl-note" title="برای نگه داشتن یا فرستادن، از منوی «خروجی» فایل HTML بگیرید.">ⓘ ارائه‌ها فقط روی همین سیستم ذخیره می‌شوند؛ برای نگه داشتن یا فرستادن از «خروجی» فایل بگیرید.</span>
         <span class="sl-acts">${canUploadSlides(state.profile) ? `<button type="button" class="mg-btn mg-primary" id="sl-pub">انتشار ارائه‌ی فعلی به‌عنوان پیش‌فرض</button>${slidesUploadHtml(true)}` : ''}
           <button type="button" class="mg-btn" id="sl-full">تمام‌صفحه</button></span>
       </div>
@@ -7052,6 +7055,14 @@ parent.postMessage({__sm:1,op:'download',name:a.download,type:b.type||'',data:t}
     frame.srcdoc = html;
     state.slides = { frame };
     bindSlidesUpload(root);
+    // تم داشبورد با اسلایدساز هم‌گام می‌ماند
+    if (!state.slidesThemeObs) {
+      state.slidesThemeObs = new MutationObserver(() => {
+        const f = state.slides && state.slides.frame;
+        if (f && f.contentWindow) f.contentWindow.postMessage({ __sm: 1, op: 'theme', theme: document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light' }, '*');
+      });
+      state.slidesThemeObs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    }
     $('sl-full').addEventListener('click', () => { try { root.requestFullscreen(); } catch (e) {} });
     const pub = $('sl-pub');
     if (pub) pub.addEventListener('click', slidesPublishDefault);
