@@ -2156,6 +2156,16 @@ html[data-theme="dark"] .side-sub-in::before { opacity: 1; box-shadow: 0 0 8px r
   body.with-sidebar .side-head { margin-top: -10px; padding-top: 0; padding-bottom: 0; min-height: 64px; }
 }
 
+/* شرکت‌های سمت هر تیم: یک خط ریز زیر نام تیم */
+.tree-row .name-col { display: flex; flex-direction: column; gap: 3px; flex-shrink: 0; min-width: 0; max-width: 46%; }
+.tree-row .team-cos { display: flex; flex-wrap: wrap; gap: 3px; line-height: 1; }
+.tree-row .team-cos i {
+  font-style: normal; font-size: 10px; font-weight: 600; white-space: nowrap;
+  color: var(--accent-strong); background: var(--accent-soft);
+  border-radius: 6px; padding: 2px 6px;
+}
+@media (max-width: 560px) { .tree-row .name-col { max-width: 100%; } }
+
 </style>
 </head>
 <body>
@@ -4728,7 +4738,7 @@ window.APP_CONFIG = Object.freeze({
       <div class="mg-head">
         <div class="bug-sub">ثبت روزانه آمار (OCT و Same Shift) ${isSup ? '' : `<span class="mg-count">${esc(SHIFT_LABEL[shifts[0]])}</span>`}
           <span class="kd-now">امروز: ${WEEKDAYS_FA[jalaliWeekday(...TODAY)]} ${formatNum(TODAY[2])} ${PERSIAN_MONTHS[TODAY[1] - 1]} ${faDigits(String(TODAY[0]))}</span></div>
-        <div class="mg-tools"><select class="tree-search" id="kd-period" aria-label="دوره">${periods.map((p) => `<option value="${p.id}"${p.id === period ? ' selected' : ''}>${esc(p.label)}</option>`).join('')}</select></div>
+        <div class="mg-tools">${isAdmin() ? '<button type="button" class="mg-btn mg-primary" id="kd-xlsx">خروجی اکسل</button>' : ''}<select class="tree-search" id="kd-period" aria-label="دوره">${periods.map((p) => `<option value="${p.id}"${p.id === period ? ' selected' : ''}>${esc(p.label)}</option>`).join('')}</select></div>
       </div>
       ${cards}
       ${locked ? '<div class="kpi-note kd-locked">این دوره بسته شده است؛ اعداد فقط قابل مشاهده‌اند.</div>' : ''}
@@ -4740,6 +4750,30 @@ window.APP_CONFIG = Object.freeze({
       </div>
       <div class="trend-foot">هر سرگروه فقط شیفت خودش را می‌بیند و تا پایان دوره (۲۰ام) پر می‌کند. Same Shift شاخص = میانگین روزهای ثبت‌شده‌ی همان شیفت. OCT هر هفته = آخرین OCT ثبت‌شده‌ی آن هفته (میانگین دو شیفت)؛ OCT شاخص = میانگین هفته‌ها، که هفته‌ی جاری با آخرین عدد ثبت‌شده‌اش حساب می‌شود، برای همه‌ی سرگروه‌ها یکسان. OCT به ساعت است.</div>`;
     $('kd-period').addEventListener('change', (e) => { state.kdPeriod = e.target.value; renderKpiDaily(); });
+    // ادمین: خروجی اکسل ثبت روزانه‌ی همین دوره (روزانه، هفتگی، خلاصه)
+    const kx = $('kd-xlsx');
+    if (kx) kx.addEventListener('click', () => {
+      const H = (v) => ({ v, s: 1 });
+      const n1 = (v) => (v == null ? '' : { v: Math.round(v * 10) / 10, s: 3 });
+      const pLabel = (periods.find((p) => p.id === period) || {}).label || period;
+      const daily = [[H('تاریخ'), H('روز'), H('هفته'), ...shifts.flatMap((sh) => [H(`Same Shift ${SHIFT_SHORT[sh]} (٪)`), H(`OCT ${SHIFT_SHORT[sh]} (ساعت)`)])]];
+      weeks.forEach((w, wi) => w.forEach((d) => daily.push([jLabel(d.t), WEEKDAYS_FA[d.wd], wi + 1, ...shifts.flatMap((sh) => [n1(val(d.sort, sh, 'ss')), n1(val(d.sort, sh, 'oct'))])])));
+      const weekly = [[H('هفته'), H('از'), H('تا'), ...shifts.flatMap((sh) => [H(`Same Shift ${SHIFT_SHORT[sh]} (میانگین ٪)`), H(`آخرین OCT ${SHIFT_SHORT[sh]}`)]), H('OCT هفته (کل)')]];
+      weeks.forEach((w, wi) => weekly.push([wi + 1, jLabel(w[0].t), jLabel(w[w.length - 1].t), ...shifts.flatMap((sh) => [n1(kdAvg(w.map((d) => val(d.sort, sh, 'ss')))), n1(lastOct(w, sh))]), n1(weekOcts[wi])]));
+      const summary = [[H('شاخص'), H('مقدار')]];
+      shifts.forEach((sh) => summary.push([`Same Shift ${SHIFT_LABEL[sh]} (میانگین دوره ٪)`, n1(ssOf(sh))], [`روزهای ثبت‌شده‌ی ${SHIFT_LABEL[sh]}`, { v: filled(sh), s: 2 }]));
+      summary.push(['OCT کل (میانگین هفته‌ها، ساعت)', n1(octKpi)], ['آخرین OCT هفته‌ی ثبت‌شده', n1(lastWeek)], [], [`دوره: ${pLabel}`], [`گرفته‌شده در ${jLabel(TODAY)}`]);
+      const blob = buildXlsx([
+        { name: 'ثبت روزانه', rows: daily, widths: [14, 12, 8, ...shifts.flatMap(() => [18, 18])] },
+        { name: 'هفته‌ها', rows: weekly, widths: [8, 14, 14, ...shifts.flatMap(() => [24, 18]), 18] },
+        { name: 'خلاصه', rows: summary, widths: [40, 16] },
+      ]);
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `ثبت-روزانه-آمار-${String(pLabel).replace(/[\\/:*?"<>|\s]+/g, '-')}.xlsx`;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    });
     kdFloatHead();
     // عددها همان لحظه‌ی تایپ فارسی نوشته شوند (۰-۹ و «٫» به‌جای نقطه)
     live.querySelectorAll('[data-kd]').forEach((inp) => inp.addEventListener('input', () => {
@@ -5582,13 +5616,11 @@ window.APP_CONFIG = Object.freeze({
   async function loadManageData(force) {
     if (state.manage && state.manage.loaded && !force) return;
     const isSup = SUPERVISOR_ROLES.includes(state.profile.role);
-    const [opt, un, tr, us, tl, sv, au] = await Promise.all([sb.rpc('team_lead_options'), sb.rpc('unassigned_operators'),
+    const [opt, un, tr, us, tl, sv] = await Promise.all([sb.rpc('team_lead_options'), sb.rpc('unassigned_operators'),
       isSup ? sb.rpc('training_users') : Promise.resolve({ data: [] }),
       state.profile.role === 'training' ? Promise.resolve({ data: [] }) : sb.rpc('team_operator_usernames'),
       isSup ? sb.rpc('team_lead_logins') : Promise.resolve({ data: [] }),
-      isSup ? sb.rpc('supervisor_logins') : Promise.resolve({ data: [] }),
-      isAdmin() ? sb.rpc('admin_all_logins') : Promise.resolve({ data: [] })]);
-    if (au && au.error) console.error('admin_all_logins failed', au.error);
+      isSup ? sb.rpc('supervisor_logins') : Promise.resolve({ data: [] })]);
     if (tl && tl.error) console.error('team_lead_logins failed', tl.error);
     if (sv && sv.error) console.error('supervisor_logins failed', sv.error);
     const usernames = {};
@@ -5602,7 +5634,6 @@ window.APP_CONFIG = Object.freeze({
       training: (tr && tr.data) || [],
       leads: (tl && tl.data) || [],
       supervisors: (sv && sv.data) || [],
-      allUsers: (au && au.data) || [],
       usernames,
     });
     if (opt.error) console.error('team_lead_options failed', opt.error);
@@ -5652,7 +5683,7 @@ window.APP_CONFIG = Object.freeze({
     const isSupMg = SUPERVISOR_ROLES.includes(me.role);
     root2.innerHTML = `
       ${m.error ? '<div class="panel"><div class="empty-state">خواندن اطلاعات مدیریت تیم ناموفق بود. صفحه را دوباره بارگذاری کنید.</div></div>' : ''}
-      ${isSupMg ? supervisorUsersHtml() + trainingUsersHtml() + teamLeadUsersHtml() + adminUsersHtml() : ''}
+      ${isSupMg ? supervisorUsersHtml() + trainingUsersHtml() + teamLeadUsersHtml() : ''}
       <div class="mg-head">
         <div class="bug-sub">${isLead ? 'اپراتورهای تیم من' : 'کاربران صدور'} <span class="mg-count">${formatNum(ops.length)} نفر</span></div>
         <div class="mg-tools">
@@ -6541,23 +6572,6 @@ window.APP_CONFIG = Object.freeze({
         </table>` : '<div class="empty-state">سرپرستی پیدا نشد</div>'}
       </div>`;
   }
-  // ادمین: همه‌ی کاربران دارای حساب (جست‌وجو + ریست رمز)
-  function adminUsersHtml() {
-    if (!isAdmin()) return '';
-    const list = (state.manage && state.manage.allUsers) || [];
-    return `
-      <div class="mg-head mg-sec"><div class="bug-sub">همه‌ی کاربران (ادمین) <span class="mg-count">${formatNum(list.length)} نفر</span></div>
-        <input class="tree-search" id="au-q" type="search" placeholder="جست‌وجوی نام یا نام کاربری" autocomplete="off" style="max-width:260px"></div>
-      <div class="panel perf-wrap" style="max-height:520px;overflow:auto">
-        ${list.length ? `<table class="perf-table mg-table" id="au-table">
-          <thead><tr><th>نام</th><th>نقش</th><th>نام کاربری</th><th></th></tr></thead>
-          <tbody>${list.map((u) => `<tr data-q="${esc(((u.full_name || '') + ' ' + (u.username || '')).toLowerCase())}"><td class="nm">${esc(u.full_name || '—')}${u.id === state.profile.id ? ' <span class="opt">(شما)</span>' : ''}</td>
-            <td>${esc(ROLE_LABELS[u.role] || u.role || '')}</td>
-            <td class="mg-user">${u.username ? `<button type="button" class="mg-uname" data-copy="${esc(u.username)}" title="کپی نام کاربری" dir="ltr">${esc(u.username)}${COPY_ICON}</button>` : '—'}</td>
-            <td class="mg-acts"><button type="button" class="mg-btn" data-trreset="${esc(u.id)}" data-name="${esc(u.full_name || '')}">ریست رمز</button></td></tr>`).join('')}</tbody>
-        </table>` : '<div class="empty-state">کاربری پیدا نشد</div>'}
-      </div>`;
-  }
   // سرپرست: سرگروه‌ها (نام کاربری و ریست رمز؛ دکمه‌ی ریست همان مودال Training را باز می‌کند)
   function teamLeadUsersHtml() {
     const list = (state.manage && state.manage.leads) || [];
@@ -6588,11 +6602,6 @@ window.APP_CONFIG = Object.freeze({
       </div>`;
   }
   function bindTrainingUsers(root) {
-    const auq = root.querySelector('#au-q');
-    if (auq) auq.addEventListener('input', () => {
-      const q = toEnDigits(auq.value).trim().toLowerCase();
-      root.querySelectorAll('#au-table tbody tr').forEach((r) => { r.hidden = !!q && !r.getAttribute('data-q').includes(q); });
-    });
     const svAdd = $('sv-add');
     if (svAdd) svAdd.addEventListener('click', () => openModal({
       title: 'تعریف سرپرست',
@@ -6679,7 +6688,7 @@ window.APP_CONFIG = Object.freeze({
           const { error } = await sb.rpc('team_reset_password', { p_operator: id, p_password: pw });
           if (error) { console.error(error); throw new Error(rpcErrorText(error, 'ریست رمز ناموفق بود.')); }
           const m = state.manage || {};
-          const tu = [].concat(m.training || [], m.leads || [], m.supervisors || [], m.allUsers || []).find((u) => u.id === id);
+          const tu = [].concat(m.training || [], m.leads || [], m.supervisors || []).find((u) => u.id === id);
           showCredentials(dlg, (tu && tu.username) || '', pw);
           return false;
         },
@@ -7812,6 +7821,11 @@ parent.postMessage({__sm:1,op:'download',name:a.download,type:b.type||'',data:t}
       : '';
 
     const companiesBadge = isLeaf ? operatorCompanyChips(p, st) : '';
+    // شرکت‌های سمت تیم (گروه شرکت سرگروه؛ برای «دو تیم» شرکت‌های هر دو) — ریز، زیر نام
+    const teamCos = !isLeaf ? teamCompanies(id, p) : [];
+    const teamCosHtml = teamCos.length
+      ? `<span class="team-cos" title="شرکت‌های این تیم: ${esc(teamCos.join('، '))}">${teamCos.map((c) => `<i>${esc(c)}</i>`).join('')}</span>`
+      : '';
 
     const showToday = isLeaf && own && (state.viewerRole === 'team_lead' || state.viewerRole === 'supervisor');
     const todayBadge = showToday
@@ -7825,7 +7839,7 @@ parent.postMessage({__sm:1,op:'download',name:a.download,type:b.type||'',data:t}
       <div class="tree-node" style="--i:${idx || 0}">
         <div class="tree-row ${isLeaf ? 'clickable-leaf' : ''} role-${esc(p.role)}" data-id="${esc(id)}" data-leaf="${isLeaf}" tabindex="0" role="button" aria-expanded="false">
           ${lead}
-          <span class="name">${esc(p.role === 'team_lead' && state.viewerRole === 'team_lead' ? `تیم ${p.full_name || ''}` : (p.full_name || '—'))}</span>${newJoinerBadge(p)}
+          <span class="name-col"><span class="name">${esc(p.role === 'team_lead' && state.viewerRole === 'team_lead' ? `تیم ${p.full_name || ''}` : (p.full_name || '—'))}</span>${teamCosHtml}</span>${newJoinerBadge(p)}
           <span class="tree-role">${esc(roleLabel(p))}</span>
           ${opts && opts.team ? `<span class="team-badge" title="تیم">${esc(opts.team)}</span>` : ''}
           <span class="tree-badges">${timeBadge(state.subtreeTime[id], isLeaf ? 'میانگین زمان صدور این کاربر در دوره‌ی جاری' : 'میانگین زمان صدور زیرمجموعه در دوره‌ی جاری')}${activeBadge}${companiesBadge}${todayBadge}${lastBadge}</span>
@@ -7840,6 +7854,13 @@ parent.postMessage({__sm:1,op:'download',name:a.download,type:b.type||'',data:t}
     `;
   }
 
+  function teamCompanies(id, p) {
+    if (!p) return [];
+    const leads = p.role === 'team_pair' ? (state.childrenOf[id] || []) : p.role === 'team_lead' ? [id] : [];
+    const out = [];
+    leads.forEach((l) => (state.scopeByLead[l] || []).forEach((c) => { if (!out.includes(c)) out.push(c); }));
+    return out;
+  }
   // شرکت‌هایی که اپراتور در آن‌ها فعال است؛ اگر سرگروهش گروه شرکت دارد، خارج از گروه‌ها جدا (خط‌چین) نشان داده می‌شوند
   function operatorCompanyChips(p, st) {
     const companies = splitCompanies(st && st.companies);
