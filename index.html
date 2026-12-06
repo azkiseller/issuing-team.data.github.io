@@ -2759,7 +2759,7 @@ window.APP_CONFIG = Object.freeze({
       const head = `<button type="button" class="side-link" data-go="${g.page}" data-gkey="${g.key}"${g.items || g.kpi || g.pm ? ' aria-expanded="false"' : ''} title="${esc(g.label)}"${pg.needsData ? ' hidden' : ''}>${sideIcon(SIDE_ICONS[g.icon])}<span>${esc(g.label)}</span>${g.items || g.kpi || g.pm ? `<i class="side-caret" aria-hidden="true">${sideIcon('<path d="M15 6l-6 6 6 6"/>')}</i>` : ''}</button>`;
       let subs = '';
       if (g.kpi) subs = KPI_SUBS.map((x) => `<button type="button" class="side-sublink" data-kpisub="${x.id}" title="${esc(x.label)}">${sideIcon(x.icon)}<span>${esc(x.label)}</span></button>`).join('');
-      else if (g.pm) subs = PM_SUBS.map((x) => `<button type="button" class="side-sublink" data-pmsub="${x.id}" title="${esc(x.label)}">${sideIcon(x.icon)}<span>${esc(x.label)}</span></button>`).join('');
+      else if (g.pm) subs = PM_SUBS.filter((x) => x.id !== 'tpls' || pmCanEdit()).map((x) => `<button type="button" class="side-sublink" data-pmsub="${x.id}" title="${esc(x.label)}">${sideIcon(x.icon)}<span>${esc(x.label)}</span></button>`).join('');
       else if (g.items) subs = g.items.filter(has).map((id) => `<button type="button" class="side-sublink" data-go="${id}" title="${esc(label(id))}">${sideIcon(SIDE_ICONS[id])}<span>${esc(label(id))}</span></button>`).join('');
       return head + (subs ? `<div class="side-sub" data-sub-of="${g.key}"${g.kpi ? ' id="side-sub-kpi"' : ''}${pg.needsData ? ' hidden' : ''}><div class="side-sub-in">${subs}</div></div>` : '');
     }).join('');
@@ -6709,6 +6709,8 @@ window.APP_CONFIG = Object.freeze({
   };
   const PM_CODE = 'کد رایانه';
   const pmIsAdmin = () => !!state.profile && (state.profile.role === 'team_lead' || SUPERVISOR_ROLES.includes(state.profile.role));
+  // ویرایش قالب‌ها فعلاً فقط سرپرست/مدیر/ادمین؛ سرگروه تولید پیام و گزارش استفاده را دارد
+  function pmCanEdit() { return !!state.profile && SUPERVISOR_ROLES.includes(state.profile.role); }
   const pmDayKey = (iso) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tehran' }).format(new Date(iso));
   const pmCat = (t) => (t.category === 'fix' ? 'fix' : 'permit');
   const pmVars = (t) => [...new Set([...String(t.template).matchAll(/\[([^\]]+)\]/g)].map((m) => m[1]))].filter((x) => x !== PM_CODE);
@@ -6756,10 +6758,10 @@ window.APP_CONFIG = Object.freeze({
     const live = $('msgs-root');
     if (!live) return;
     const admin = pmIsAdmin();
-    if (!admin) s.tab = 'gen';
+    if (!admin || (s.tab === 'tpls' && !pmCanEdit())) s.tab = 'gen';
     applyPmSub();
     // سرگروه/سرپرست: سه بخش در زیرمنوی «پیام آماده» در منوی کناری است؛ تب داخل صفحه فقط اگر آن منو نباشد
-    const tabs = admin && !(state.sidebar && usesNavGroups(state.profile.role)) ? `<div class="pm-tabs" role="tablist">${[['gen', 'تولید پیام'], ['logs', 'گزارش استفاده'], ['tpls', 'مدیریت قالب‌ها']]
+    const tabs = admin && !(state.sidebar && usesNavGroups(state.profile.role)) ? `<div class="pm-tabs" role="tablist">${[['gen', 'تولید پیام'], ['logs', 'گزارش استفاده'], ['tpls', 'مدیریت قالب‌ها']].filter(([k]) => k !== 'tpls' || pmCanEdit())
       .map(([k, v]) => `<button type="button" role="tab" class="pm-tab${s.tab === k ? ' on' : ''}" aria-selected="${s.tab === k}" data-pmtab="${k}">${v}</button>`).join('')}</div>` : '';
     const body = s.err ? '<div class="panel"><div class="empty-state">خواندن قالب‌ها ناموفق بود. صفحه را دوباره بارگذاری کنید.</div></div>'
       : s.tab === 'logs' ? pmLogsHtml() : s.tab === 'tpls' ? pmTemplatesHtml() : pmGenHtml();
@@ -6786,7 +6788,7 @@ window.APP_CONFIG = Object.freeze({
           <span class="pm-pill pm-cat-n">${formatNum(all.filter((t) => pmCat(t) === k).length)} قالب</span>
           <span class="pm-cat-go" aria-hidden="true">${sideIcon('<path d="M15 6l-6 6 6 6"/>')}</span>
         </button>`).join('')}</div>
-        ${all.length ? '' : `<div class="panel pm-empty"><div class="empty-state">هنوز قالبی ثبت نشده است${pmIsAdmin() ? '؛ از «مدیریت قالب‌ها» قالب اضافه کنید' : ''}</div></div>`}
+        ${all.length ? '' : `<div class="panel pm-empty"><div class="empty-state">هنوز قالبی ثبت نشده است${pmCanEdit() ? '؛ از «مدیریت قالب‌ها» قالب اضافه کنید' : ''}</div></div>`}
         <div class="trend-foot">دسته را انتخاب کنید، خطای دریافتی را پیدا کنید و بعد از وارد کردن ${PM_CODE} و شرکت بیمه، پیام را کپی کنید. هر کپی در گزارش استفاده ثبت می‌شود.</div>`;
     }
     const t = pmCurrent();
