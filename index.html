@@ -2166,6 +2166,10 @@ html[data-theme="dark"] .side-sub-in::before { opacity: 1; box-shadow: 0 0 8px r
 }
 @media (max-width: 560px) { .tree-row .name-col { max-width: 100%; } }
 
+/* سرگروه: اعضای تیم خودش در کارت شرکت‌ها متمایز */
+.tc-list li.tc-own { background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--line); }
+.tc-list li.tc-own .tc-team { color: var(--accent-strong); font-weight: 700; }
+
 </style>
 </head>
 <body>
@@ -2541,7 +2545,8 @@ window.APP_CONFIG = Object.freeze({
 
   // صفحه‌ی شرکت‌ها: هر شرکت یک کارت با اسم کاربرانی که الان در آن فعال (و مجاز به صدور) هستند.
   // سرگروه: شرکت‌های گروه خودش و اعضای تیمش؛ سرپرست: همه‌ی شرکت‌ها و همه‌ی کاربران (با نام تیم).
-  function companyCardsHtml(scope, { showTeam = false } = {}) {
+  function companyCardsHtml(scope, { showTeam = false, allActive = null } = {}) {
+    if (allActive) return leadCompanyCardsHtml(scope, allActive);
     const ops = state.visibleProfiles.filter((p) => p.role === 'operator' && state.treeIds.has(p.id) && !p.deleted_at);
     const activeIn = {};
     const label = {};
@@ -2579,6 +2584,35 @@ window.APP_CONFIG = Object.freeze({
         </article>`;
     }).join('');
     return `<div class="tc-sub">کاربران فعال به تفکیک شرکت <span class="mg-count">${formatNum(totalActive)} از ${formatNum(ops.length)} نفر الان فعال‌اند</span></div>
+      <div class="tc-grid">${cards}</div>`;
+  }
+  // سرگروه: همه‌ی کاربران فعال شرکت‌های گروهش (از هر تیمی)؛ اعضای تیم خودش پررنگ و اول
+  function leadCompanyCardsHtml(scope, rows) {
+    const mine = (id) => state.treeIds.has(id);
+    const by = {};
+    rows.forEach((r) => {
+      const k = normCompany(r.company);
+      (by[k] = by[k] || []).push({ id: r.operator_id, name: r.full_name || '—', team: r.lead_name ? `تیم ${r.lead_name}` : '', own: mine(r.operator_id) });
+    });
+    const total = new Set(rows.map((r) => r.operator_id)).size;
+    const ownTotal = new Set(rows.filter((r) => mine(r.operator_id)).map((r) => r.operator_id)).size;
+    const cards = scope.map((name) => {
+      const people = (by[normCompany(name)] || []).slice()
+        .sort((a, b) => (b.own - a.own) || a.name.localeCompare(b.name, 'fa'));
+      const own = people.filter((x) => x.own).length;
+      return `
+        <article class="panel tc-card${people.length ? '' : ' empty'}">
+          <header class="tc-head">
+            <b class="tc-name">${esc(name)}</b>
+            ${companyTimeTag(name)}
+            <span class="tc-count${people.length ? '' : ' zero'}" title="${people.length ? `${formatNum(own)} نفر از تیم شما` : ''}"><span class="pulse-dot sm${people.length ? '' : ' off'}"></span>${formatNum(people.length)} فعال</span>
+          </header>
+          ${people.length ? `<ul class="tc-list">${people.map((x) => `
+            <li class="${x.own ? 'tc-own' : ''}" title="${esc(x.own ? 'از تیم شما' : x.team)}"><span class="tc-person">${esc(x.name)}</span><span class="tc-team">${esc(x.own ? 'تیم شما' : x.team.replace(/^تیم\s*/, ''))}</span></li>`).join('')}
+          </ul>` : '<div class="tc-empty">الان کسی در این شرکت فعال نیست</div>'}
+        </article>`;
+    }).join('');
+    return `<div class="tc-sub">کاربران فعال شرکت‌های گروه شما (همه‌ی تیم‌ها) <span class="mg-count">${formatNum(total)} نفر فعال، ${formatNum(ownTotal)} نفر از تیم شما</span></div>
       <div class="tc-grid">${cards}</div>`;
   }
   function isFullyActive(st) {
@@ -7311,7 +7345,7 @@ parent.postMessage({__sm:1,op:'download',name:a.download,type:b.type||'',data:t}
     if (!silent && !content.querySelector('.app-loading')) showSkeleton();
 
     // هر سه کوئری توسط RLS به «خود کاربر + زیرمجموعه‌اش» محدود می‌شن
-    const [profilesRes, targetsRes, statusRes, companyRes, scopeRes, partnerRes, hourlyRes, kpiRes, companyTimeRes, hourlyCoRes] = await Promise.all([
+    const [profilesRes, targetsRes, statusRes, companyRes, scopeRes, partnerRes, hourlyRes, kpiRes, companyTimeRes, hourlyCoRes, leadCoRes] = await Promise.all([
       sb.from('profiles').select('id, full_name, role, reports_to, unit, deleted_at, team_joined_at'),
       // صفحه‌به‌صفحه (سقف ۱۰۰۰ ردیف در هر درخواست)؛ در تازه‌سازی فقط روزهای تغییرکرده
       loadPeriodTargets(silent ? changedFrom : null),
@@ -7336,7 +7370,10 @@ parent.postMessage({__sm:1,op:'download',name:a.download,type:b.type||'',data:t}
       SUPERVISOR_ROLES.includes(profile.role) || profile.role === 'team_lead'
         ? sb.rpc('active_hourly_companies', { p_days: HOURLY_DAYS })
         : Promise.resolve({ data: null }),
+      // سرگروه: همه‌ی کاربران فعال (از هر تیمی) در شرکت‌های گروه خودش
+      profile.role === 'team_lead' ? sb.rpc('team_lead_company_actives') : Promise.resolve({ data: null }),
     ]);
+    if (leadCoRes && leadCoRes.error) console.error('team_lead_company_actives failed', leadCoRes.error);
     state.companyTime = {};
     ((companyTimeRes && companyTimeRes.data) || []).forEach((c) => {
       if (c.avg_minutes != null) state.companyTime[(c.company || '').trim()] = Number(c.avg_minutes);
@@ -7492,7 +7529,9 @@ parent.postMessage({__sm:1,op:'download',name:a.download,type:b.type||'',data:t}
     const myScope = state.scopeByLead[profile.id] || [];
     if (profile.role === 'team_lead' && myScope.length) {
       // هر شرکتِ گروه (به ترتیب team_lead_company_scope) با اسم اعضای تیم که الان در آن فعال‌اند
-      companyStatsHtml = companyCardsHtml(myScope);
+      companyStatsHtml = leadCoRes && Array.isArray(leadCoRes.data) && !leadCoRes.error
+        ? companyCardsHtml(myScope, { allActive: leadCoRes.data })
+        : companyCardsHtml(myScope);
     } else if (SUPERVISOR_ROLES.includes(profile.role)) {
       companyStatsHtml = companyCardsHtml(null, { showTeam: true }); // سرپرست: همه‌ی شرکت‌ها با نام تیم هر نفر
     } else if (companyStats.length && Object.keys(state.scopeByLead).length) {
