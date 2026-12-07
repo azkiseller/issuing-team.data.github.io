@@ -2170,6 +2170,13 @@ html[data-theme="dark"] .side-sub-in::before { opacity: 1; box-shadow: 0 0 8px r
 .tc-list li.tc-own { background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--line); }
 .tc-list li.tc-own .tc-team { color: var(--accent-strong); font-weight: 700; }
 
+/* گزارش استفاده‌ی پیام آماده: پاک کردن (فقط ادمین) */
+.pm-log-head { margin-top: 6px; }
+.perf-table .pm-ck { width: 34px; text-align: center; }
+.perf-table .pm-ck input { width: 16px; height: 16px; accent-color: var(--danger); cursor: pointer; }
+.mg-btn.mg-danger { color: var(--danger); background: var(--danger-soft); border-color: transparent; }
+.mg-btn.mg-danger:disabled { opacity: .5; cursor: default; }
+
 </style>
 </head>
 <body>
@@ -2717,6 +2724,10 @@ window.APP_CONFIG = Object.freeze({
     // ادمین داشبورد (ریست رمز همه) جدا از نقش ذخیره می‌شود؛ نقشش همان سرپرست است
     if (profile.role === 'supervisor') {
       try { const { data: adm } = await sb.rpc('am_i_admin'); if (adm === true) profile.realRole = 'admin'; } catch (e) { /* بدون آن، دسترسی سرپرست کامل می‌ماند */ }
+    }
+    // سرگروه‌هایی که اجازه‌ی ویرایش قالب‌های «پیام آماده» را دارند (فهرست در پایگاه داده)
+    if (profile.role === 'team_lead') {
+      try { const { data: ed } = await sb.rpc('pm_am_editor'); profile.pmEditor = ed === true; } catch (e) { profile.pmEditor = false; }
     }
     state.profile = profile;
     state.viewerRole = profile.role;
@@ -6755,7 +6766,7 @@ window.APP_CONFIG = Object.freeze({
   const PM_CODE = 'کد رایانه';
   const pmIsAdmin = () => !!state.profile && (state.profile.role === 'team_lead' || SUPERVISOR_ROLES.includes(state.profile.role));
   // ویرایش قالب‌ها فعلاً فقط سرپرست/مدیر/ادمین؛ سرگروه تولید پیام و گزارش استفاده را دارد
-  function pmCanEdit() { return !!state.profile && SUPERVISOR_ROLES.includes(state.profile.role); }
+  function pmCanEdit() { return !!state.profile && (SUPERVISOR_ROLES.includes(state.profile.role) || state.profile.pmEditor === true); }
   const pmDayKey = (iso) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tehran' }).format(new Date(iso));
   const pmCat = (t) => (t.category === 'fix' ? 'fix' : 'permit');
   const pmVars = (t) => [...new Set([...String(t.template).matchAll(/\[([^\]]+)\]/g)].map((m) => m[1]))].filter((x) => x !== PM_CODE);
@@ -6879,6 +6890,7 @@ window.APP_CONFIG = Object.freeze({
     const today = pmDayKey(new Date().toISOString());
     const byCo = by('company', 30, all);
     const scope = SUPERVISOR_ROLES.includes(state.profile.role) ? 'همه‌ی کارشناسان' : 'شما و تیمتان';
+    const adm = isAdmin(); // فقط ادمین رکوردها را پاک می‌کند
     return `
       <div class="mg-head">
         <div class="bug-sub">گزارش استفاده <span class="mg-count">${esc(scope)}</span></div>
@@ -6898,12 +6910,13 @@ window.APP_CONFIG = Object.freeze({
         <div class="panel pm-pane"><div class="bug-sub">پرکاربردترین کاربران</div>${bars(by('user_name', 8, L))}</div>
         <div class="panel pm-pane"><div class="bug-sub">پرتکرارترین خطاها</div>${bars(by('err', 8, L), 55)}</div>
       </div>
-      <div class="bug-sub">آخرین استفاده‌ها <span class="mg-count">${formatNum(Math.min(L.length, 200))} مورد</span></div>
+      <div class="mg-head pm-log-head"><div class="bug-sub">آخرین استفاده‌ها <span class="mg-count">${formatNum(Math.min(L.length, 200))} مورد</span></div>
+        ${adm && L.length ? `<div class="mg-tools"><button type="button" class="mg-btn mg-danger" id="pm-logdel" disabled>حذف انتخاب‌شده‌ها</button></div>` : ''}</div>
       <div class="panel perf-wrap">
         ${L.length ? `<table class="perf-table">
-          <thead><tr><th>زمان</th><th>کاربر</th><th>${PM_CODE}</th><th>شرکت</th><th>خطا</th></tr></thead>
-          <tbody>${L.slice(0, 200).map((l) => `<tr><td class="tm">${esc(jalaliStamp(l.created_at))}</td><td class="nm">${esc(l.user_name || '—')}</td>
-            <td dir="ltr">${esc(l.code || '—')}</td><td>${esc(l.company || '—')}</td><td class="pm-wrap">${esc(l.err || '—')}</td></tr>`).join('')}</tbody>
+          <thead><tr>${adm ? '<th class="pm-ck"><input type="checkbox" id="pm-logall" aria-label="انتخاب همه"></th>' : ''}<th>زمان</th><th>کاربر</th><th>${PM_CODE}</th><th>شرکت</th><th>خطا</th>${adm ? '<th></th>' : ''}</tr></thead>
+          <tbody>${L.slice(0, 200).map((l) => `<tr>${adm ? `<td class="pm-ck"><input type="checkbox" data-logck="${esc(l.id)}" aria-label="انتخاب"></td>` : ''}<td class="tm">${esc(jalaliStamp(l.created_at))}</td><td class="nm">${esc(l.user_name || '—')}</td>
+            <td dir="ltr">${esc(l.code || '—')}</td><td>${esc(l.company || '—')}</td><td class="pm-wrap">${esc(l.err || '—')}</td>${adm ? `<td class="mg-acts"><button type="button" class="bug-del" data-logdel="${esc(l.id)}">حذف</button></td>` : ''}</tr>`).join('')}</tbody>
         </table>` : '<div class="empty-state">در این بازه استفاده‌ای ثبت نشده است</div>'}
       </div>`;
   }
@@ -6986,6 +6999,27 @@ window.APP_CONFIG = Object.freeze({
     if (days) days.addEventListener('change', () => { s.days = Number(days.value) || 31; s.logs = null; renderMsgsPage(); });
     const fc = $('pm-fc');
     if (fc) fc.addEventListener('change', () => { s.fc = fc.value; renderMsgsPage(); });
+    // ادمین: پاک کردن رکوردهای گزارش استفاده (تکی یا انتخاب‌شده‌ها)
+    const delLogs = (ids) => openModal({
+      title: 'پاک کردن رکورد',
+      confirmText: 'پاک شود',
+      danger: true,
+      body: `<p class="modal-text">${formatNum(ids.length)} رکورد از گزارش استفاده برای همیشه پاک شود؟</p>`,
+      onConfirm: async () => {
+        const { data, error } = await sb.rpc('pm_delete_logs', { p_ids: ids.map(Number) });
+        if (error) { console.error('pm_delete_logs failed', error); throw new Error(rpcErrorText(error, 'پاک کردن ناموفق بود.')); }
+        toast(`${formatNum(data || 0)} رکورد پاک شد.`);
+        s.logs = null;
+        renderMsgsPage();
+      },
+    });
+    root.querySelectorAll('[data-logdel]').forEach((b) => b.addEventListener('click', () => delLogs([b.getAttribute('data-logdel')])));
+    const logAll = $('pm-logall'), logBtn = $('pm-logdel');
+    const checked = () => [...root.querySelectorAll('[data-logck]:checked')].map((x) => x.getAttribute('data-logck'));
+    const syncLogBtn = () => { if (logBtn) { const n = checked().length; logBtn.disabled = !n; logBtn.textContent = n ? `حذف ${formatNum(n)} مورد انتخاب‌شده` : 'حذف انتخاب‌شده‌ها'; } };
+    root.querySelectorAll('[data-logck]').forEach((x) => x.addEventListener('change', syncLogBtn));
+    if (logAll) logAll.addEventListener('change', () => { root.querySelectorAll('[data-logck]').forEach((x) => { x.checked = logAll.checked; }); syncLogBtn(); });
+    if (logBtn) logBtn.addEventListener('click', () => { const ids = checked(); if (ids.length) delLogs(ids); });
     // مدیریت قالب‌ها
     const nw = $('pm-new');
     if (nw) nw.addEventListener('click', () => { s.ed = null; renderMsgsPage(); });
