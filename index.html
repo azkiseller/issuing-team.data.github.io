@@ -2545,8 +2545,7 @@ window.APP_CONFIG = Object.freeze({
 
   // صفحه‌ی شرکت‌ها: هر شرکت یک کارت با اسم کاربرانی که الان در آن فعال (و مجاز به صدور) هستند.
   // سرگروه: شرکت‌های گروه خودش و اعضای تیمش؛ سرپرست: همه‌ی شرکت‌ها و همه‌ی کاربران (با نام تیم).
-  function companyCardsHtml(scope, { showTeam = false, allActive = null } = {}) {
-    if (allActive) return leadCompanyCardsHtml(scope, allActive);
+  function companyCardsHtml(scope, { showTeam = false } = {}) {
     const ops = state.visibleProfiles.filter((p) => p.role === 'operator' && state.treeIds.has(p.id) && !p.deleted_at);
     const activeIn = {};
     const label = {};
@@ -2586,33 +2585,45 @@ window.APP_CONFIG = Object.freeze({
     return `<div class="tc-sub">کاربران فعال به تفکیک شرکت <span class="mg-count">${formatNum(totalActive)} از ${formatNum(ops.length)} نفر الان فعال‌اند</span></div>
       <div class="tc-grid">${cards}</div>`;
   }
-  // سرگروه: همه‌ی کاربران فعال شرکت‌های گروهش (از هر تیمی)؛ اعضای تیم خودش پررنگ و اول
-  function leadCompanyCardsHtml(scope, rows) {
+  // سرگروه: همان نمای سرپرست (همه‌ی شرکت‌ها، همه‌ی کاربران فعال با تیمشان) از تابع سرور؛ اعضای تیم خودش متمایز
+  function companyCardsAllHtml(rows) {
     const mine = (id) => state.treeIds.has(id);
-    const by = {};
-    rows.forEach((r) => {
-      const k = normCompany(r.company);
-      (by[k] = by[k] || []).push({ id: r.operator_id, name: r.full_name || '—', team: r.lead_name ? `تیم ${r.lead_name}` : '', own: mine(r.operator_id) });
+    const teamOf = (r) => {
+      if (!r.lead_name) return '';
+      if (!r.partner_name) return `تیم ${r.lead_name}`;
+      const n = [r.lead_name, r.partner_name].sort((a, b) => a.localeCompare(b, 'fa'));
+      return `تیم ${n[0]} و ${n[1]}`;
+    };
+    const activeIn = {}, label = {};
+    const people = rows.filter((r) => r.operator_id);
+    people.forEach((r) => {
+      const x = { id: r.operator_id, name: r.full_name || '—', team: teamOf(r), own: mine(r.operator_id) };
+      splitCompanies(r.companies).forEach((c) => {
+        const k = normCompany(c);
+        if (!label[k]) label[k] = c;
+        (activeIn[k] = activeIn[k] || []).push(x);
+      });
     });
-    const total = new Set(rows.map((r) => r.operator_id)).size;
-    const ownTotal = new Set(rows.filter((r) => mine(r.operator_id)).map((r) => r.operator_id)).size;
-    const cards = scope.map((name) => {
-      const people = (by[normCompany(name)] || []).slice()
-        .sort((a, b) => (b.own - a.own) || a.name.localeCompare(b.name, 'fa'));
-      const own = people.filter((x) => x.own).length;
+    const keys = new Set(Object.keys(activeIn));
+    rows.filter((r) => !r.operator_id).forEach((r) => { const k = normCompany(r.companies); if (k) { keys.add(k); if (!label[k]) label[k] = r.companies; } });
+    const list = [...keys].map((k) => ({ key: k, name: label[k] || k }))
+      .sort((a, b) => ((activeIn[b.key] || []).length - (activeIn[a.key] || []).length) || a.name.localeCompare(b.name, 'fa'));
+    const ownTotal = people.filter((r) => mine(r.operator_id)).length;
+    const cards = list.map(({ key, name }) => {
+      const ps = (activeIn[key] || []).slice().sort((a, b) => (b.own - a.own) || a.name.localeCompare(b.name, 'fa'));
       return `
-        <article class="panel tc-card${people.length ? '' : ' empty'}">
+        <article class="panel tc-card${ps.length ? '' : ' empty'}">
           <header class="tc-head">
             <b class="tc-name">${esc(name)}</b>
             ${companyTimeTag(name)}
-            <span class="tc-count${people.length ? '' : ' zero'}" title="${people.length ? `${formatNum(own)} نفر از تیم شما` : ''}"><span class="pulse-dot sm${people.length ? '' : ' off'}"></span>${formatNum(people.length)} فعال</span>
+            <span class="tc-count${ps.length ? '' : ' zero'}"><span class="pulse-dot sm${ps.length ? '' : ' off'}"></span>${formatNum(ps.length)} فعال</span>
           </header>
-          ${people.length ? `<ul class="tc-list">${people.map((x) => `
+          ${ps.length ? `<ul class="tc-list">${ps.map((x) => `
             <li class="${x.own ? 'tc-own' : ''}" title="${esc(x.own ? 'از تیم شما' : x.team)}"><span class="tc-person">${esc(x.name)}</span><span class="tc-team">${esc(x.own ? 'تیم شما' : x.team.replace(/^تیم\s*/, ''))}</span></li>`).join('')}
           </ul>` : '<div class="tc-empty">الان کسی در این شرکت فعال نیست</div>'}
         </article>`;
     }).join('');
-    return `<div class="tc-sub">کاربران فعال شرکت‌های گروه شما (همه‌ی تیم‌ها) <span class="mg-count">${formatNum(total)} نفر فعال، ${formatNum(ownTotal)} نفر از تیم شما</span></div>
+    return `<div class="tc-sub">کاربران فعال به تفکیک شرکت <span class="mg-count">${formatNum(people.length)} نفر الان فعال‌اند، ${formatNum(ownTotal)} نفر از تیم شما</span></div>
       <div class="tc-grid">${cards}</div>`;
   }
   function isFullyActive(st) {
@@ -7345,7 +7356,7 @@ parent.postMessage({__sm:1,op:'download',name:a.download,type:b.type||'',data:t}
     if (!silent && !content.querySelector('.app-loading')) showSkeleton();
 
     // هر سه کوئری توسط RLS به «خود کاربر + زیرمجموعه‌اش» محدود می‌شن
-    const [profilesRes, targetsRes, statusRes, companyRes, scopeRes, partnerRes, hourlyRes, kpiRes, companyTimeRes, hourlyCoRes, leadCoRes] = await Promise.all([
+    const [profilesRes, targetsRes, statusRes, companyRes, scopeRes, partnerRes, hourlyRes, kpiRes, companyTimeRes, hourlyCoRes, leadCoRes, leadTimeRes] = await Promise.all([
       sb.from('profiles').select('id, full_name, role, reports_to, unit, deleted_at, team_joined_at'),
       // صفحه‌به‌صفحه (سقف ۱۰۰۰ ردیف در هر درخواست)؛ در تازه‌سازی فقط روزهای تغییرکرده
       loadPeriodTargets(silent ? changedFrom : null),
@@ -7370,12 +7381,15 @@ parent.postMessage({__sm:1,op:'download',name:a.download,type:b.type||'',data:t}
       SUPERVISOR_ROLES.includes(profile.role) || profile.role === 'team_lead'
         ? sb.rpc('active_hourly_companies', { p_days: HOURLY_DAYS })
         : Promise.resolve({ data: null }),
-      // سرگروه: همه‌ی کاربران فعال (از هر تیمی) در شرکت‌های گروه خودش
-      profile.role === 'team_lead' ? sb.rpc('team_lead_company_actives') : Promise.resolve({ data: null }),
+      // سرگروه: تب «شرکت‌ها» مثل سرپرست — همه‌ی کاربران فعال همه‌ی شرکت‌ها + زمان صدور کل هر شرکت
+      profile.role === 'team_lead' ? sb.rpc('company_actives_all') : Promise.resolve({ data: null }),
+      profile.role === 'team_lead' ? sb.rpc('company_issuance_time_all', { p_start: CURRENT_PERIOD.startSort, p_end: CURRENT_PERIOD.endSort }) : Promise.resolve({ data: null }),
     ]);
-    if (leadCoRes && leadCoRes.error) console.error('team_lead_company_actives failed', leadCoRes.error);
+    if (leadCoRes && leadCoRes.error) console.error('company_actives_all failed', leadCoRes.error);
+    if (leadTimeRes && leadTimeRes.error) console.error('company_issuance_time_all failed', leadTimeRes.error);
     state.companyTime = {};
-    ((companyTimeRes && companyTimeRes.data) || []).forEach((c) => {
+    const coTimeRows = leadTimeRes && Array.isArray(leadTimeRes.data) && !leadTimeRes.error ? leadTimeRes.data : (companyTimeRes && companyTimeRes.data) || [];
+    coTimeRows.forEach((c) => {
       if (c.avg_minutes != null) state.companyTime[(c.company || '').trim()] = Number(c.avg_minutes);
     });
 
@@ -7527,11 +7541,11 @@ parent.postMessage({__sm:1,op:'download',name:a.download,type:b.type||'',data:t}
     let companyStatsHtml = '';
     const companyStats = companyRes.data || [];
     const myScope = state.scopeByLead[profile.id] || [];
-    if (profile.role === 'team_lead' && myScope.length) {
-      // هر شرکتِ گروه (به ترتیب team_lead_company_scope) با اسم اعضای تیم که الان در آن فعال‌اند
-      companyStatsHtml = leadCoRes && Array.isArray(leadCoRes.data) && !leadCoRes.error
-        ? companyCardsHtml(myScope, { allActive: leadCoRes.data })
-        : companyCardsHtml(myScope);
+    if (profile.role === 'team_lead' && leadCoRes && Array.isArray(leadCoRes.data) && !leadCoRes.error) {
+      companyStatsHtml = companyCardsAllHtml(leadCoRes.data);
+    } else if (profile.role === 'team_lead' && myScope.length) {
+      // اگر تابع سرور در دسترس نبود: شرکت‌های گروه با اعضای تیم خودش (نمای قبلی)
+      companyStatsHtml = companyCardsHtml(myScope);
     } else if (SUPERVISOR_ROLES.includes(profile.role)) {
       companyStatsHtml = companyCardsHtml(null, { showTeam: true }); // سرپرست: همه‌ی شرکت‌ها با نام تیم هر نفر
     } else if (companyStats.length && Object.keys(state.scopeByLead).length) {
