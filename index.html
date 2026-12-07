@@ -2177,6 +2177,60 @@ html[data-theme="dark"] .side-sub-in::before { opacity: 1; box-shadow: 0 0 8px r
 .mg-btn.mg-danger { color: var(--danger); background: var(--danger-soft); border-color: transparent; }
 .mg-btn.mg-danger:disabled { opacity: .5; cursor: default; }
 
+/* ===== عملکرد تیم: نوار بازه‌ی جمع‌وجور + جدول مرتب‌تر ===== */
+.pe-box {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+  gap: 10px 16px; padding: 10px 12px 10px 14px; margin-bottom: 12px;
+  border-radius: var(--radius);
+}
+.pe-title { gap: 7px; font-size: 13.5px; white-space: nowrap; }
+.pe-title svg { width: 17px; height: 17px; }
+.pe-title small { font-size: 11.5px; font-weight: 500; color: var(--ink-faint); }
+.pe-fields { align-items: center; gap: 8px; }
+.pe-box .df-btn.pe-btn {
+  min-width: 0; min-height: 38px; height: 38px; padding: 0 12px; gap: 8px;
+  font-size: 13.5px; border-radius: 11px; background: var(--surface);
+  transition: background .15s, border-color .15s, transform .15s, box-shadow .15s;
+}
+.pe-box .df-btn.pe-btn small { font-size: 11.5px; font-weight: 600; color: var(--ink-faint); }
+.pe-box .df-btn.pe-btn:hover { border-color: var(--accent); background: var(--accent-soft); transform: translateY(-1px); box-shadow: 0 6px 14px -8px rgba(22,86,245,.45); }
+.pe-box .df-btn.pe-btn svg { width: 16px; height: 16px; }
+.pe-box .pe-xlsx { color: var(--good); font-weight: 700; }
+.pe-box .pe-xlsx svg { opacity: 1; color: var(--good); }
+.pe-box .pe-xlsx:hover { border-color: var(--good); background: var(--good-soft); box-shadow: 0 6px 14px -8px rgba(31,169,113,.5); }
+.pe-box .pe-xlsx:disabled { opacity: .6; cursor: progress; transform: none; }
+.pe-box .bug-msg { flex-basis: 100%; margin: 0; }
+.pe-box .perf-export { margin-inline-start: 0; }
+@media (max-width: 640px) {
+  .pe-box { padding: 10px 12px; }
+  .pe-fields { width: 100%; }
+  .pe-fields { flex-wrap: wrap; }
+  .pe-fields .df-btn.pe-btn { flex: 1 1 0; justify-content: space-between; }
+  .pe-fields .df-btn.pe-xlsx { flex: 1 1 100%; justify-content: center; }
+}
+
+.perf-meta {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+  gap: 6px 14px; margin: 0 4px 10px; font-size: 12px; color: var(--ink-soft);
+}
+.perf-meta .perf-range { font-size: 12px; font-weight: 600; }
+.perf-meta .perf-legend { margin: 0; gap: 12px; font-size: 11.5px; cursor: help; align-items: center; }
+.perf-meta .perf-legend i { width: 8px; height: 8px; border-radius: 50%; margin-inline-end: 5px; vertical-align: 0; }
+.perf-meta .perf-rule { padding: 2px 9px; border-radius: 999px; background: var(--surface-tint); border: 1px solid var(--line); color: var(--ink-faint); }
+
+#perf-root .perf-wrap { border-radius: var(--radius); }
+#perf-root table.perf-table th { padding: 9px 12px; font-size: 11.5px; background: rgba(0,180,255,.06); }
+html[data-theme="dark"] #perf-root table.perf-table th { background: rgba(255,255,255,.04); }
+#perf-root table.perf-table td { padding: 7px 12px; font-size: 13px; }
+#perf-root table.perf-table tbody tr { transition: background .15s; }
+#perf-root table.perf-table tbody tr:nth-child(even) td { background: rgba(0,180,255,.035); }
+#perf-root table.perf-table tbody tr:hover td { background: var(--accent-soft); }
+#perf-root table.perf-table td.rk { width: 48px; }
+#perf-root table.perf-table td.rk .medal { width: 19px; height: 24px; }
+#perf-root table.perf-table td.tm { font-size: 11.5px; }
+#perf-root .perf-pill { min-width: 64px; padding: 3px 10px; font-size: 12.5px; }
+html[data-theme="dark"] #perf-root table.perf-table tbody tr:nth-child(even) td { background: rgba(255,255,255,.025); }
+
 </style>
 </head>
 <body>
@@ -5072,10 +5126,12 @@ window.APP_CONFIG = Object.freeze({
     const rows = active.concat(idle).map((x, i) => cell(Object.assign(x, { i }))).join('');
     root.innerHTML = `
       ${SUPERVISOR_ROLES.includes(state.viewerRole) || state.viewerRole === 'team_lead' ? perfExportHtml() : ''}
-      <div class="perf-bar"><div class="perf-range">${esc(bounds.text)}</div></div>
-      <div class="perf-legend" aria-hidden="true">
-        <span><i class="good"></i>بهتر (تعداد بیشتر / زمان کمتر)</span><span><i class="warn"></i>متوسط</span><span><i class="bad"></i>ضعیف‌تر</span>
-        <span>ترتیب: ۷۵٪ تعداد صدور + ۲۵٪ زمان صدور (زمانِ کم‌صدورها به میانگین گروه نزدیک می‌شود)</span>
+      <div class="perf-meta">
+        <span class="perf-range">${esc(bounds.text)}، ${formatNum(active.length)} نفر با صدور</span>
+        <span class="perf-legend" title="رنگ هر ستون با رتبه‌ی همان ستون است: یک‌سوم بهتر سبز، یک‌سوم میانی زرد، یک‌سوم ضعیف‌تر قرمز. ترتیب جدول: ۷۵٪ تعداد صدور + ۲۵٪ زمان صدور (زمانِ کم‌صدورها به میانگین گروه نزدیک می‌شود)">
+          <span><i class="good"></i>یک‌سوم بهتر</span><span><i class="warn"></i>یک‌سوم میانی</span><span><i class="bad"></i>یک‌سوم ضعیف‌تر</span>
+          <span class="perf-rule">ترتیب: ۷۵٪ تعداد + ۲۵٪ زمان</span>
+        </span>
       </div>
       <div class="panel perf-wrap">
         ${active.length + idle.length ? `
@@ -6034,20 +6090,18 @@ window.APP_CONFIG = Object.freeze({
   function perfExportHtml() {
     if (!state.peFrom) state.peFrom = Number(CURRENT_PERIOD.startSort);
     if (!state.peTo) state.peTo = TODAY_SORT;
+    // یک ردیف جمع‌وجور: عنوان + «از» + «تا» + دانلود اکسل، همه با یک شکل و ارتفاع
     const dateBtn = (id, v, label) => `
-      <div class="df-field">
-        <span class="df-label" id="${id}-lbl">${label}</span>
-        <button type="button" class="df-btn" id="${id}" aria-haspopup="dialog" aria-expanded="false" aria-describedby="${id}-lbl">
-          <span>${esc(sortLabel(v))}</span>${CAL_ICON}
-        </button>
-      </div>`;
+      <button type="button" class="df-btn pe-btn" id="${id}" aria-haspopup="dialog" aria-expanded="false" aria-label="${label}">
+        <small>${label}</small><span>${esc(sortLabel(v))}</span>${CAL_ICON}
+      </button>`;
     return `
       <div class="panel pe-box" id="pe-box">
-        <div class="pe-title">${sideIcon('<path d="M4 5h16M7 12h10M10 19h4"/>')}<span>بازه‌ی تاریخ (جدول و خروجی اکسل)</span></div>
+        <div class="pe-title">${sideIcon('<path d="M4 5h16M7 12h10M10 19h4"/>')}<span>بازه‌ی تاریخ</span><small>جدول و خروجی اکسل</small></div>
         <div class="pe-fields">
-          ${dateBtn('pe-from', state.peFrom, 'از تاریخ')}
-          ${dateBtn('pe-to', state.peTo, 'تا تاریخ')}
-          <button type="button" class="perf-export" id="pe-go">${sideIcon('<path d="M12 3v12M7 10l5 5 5-5M4 20h16"/>')}<span>دانلود اکسل</span></button>
+          ${dateBtn('pe-from', state.peFrom, 'از')}
+          ${dateBtn('pe-to', state.peTo, 'تا')}
+          <button type="button" class="df-btn pe-btn pe-xlsx" id="pe-go">${sideIcon('<rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="M9 8l6 8M15 8l-6 8"/>')}<span>دانلود اکسل</span></button>
         </div>
         <div class="bug-msg" id="pe-msg" role="status" aria-live="polite"></div>
       </div>`;
