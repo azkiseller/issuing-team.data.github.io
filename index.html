@@ -1753,9 +1753,12 @@ table.ks-table { min-width: 720px; }
 .pm-msg.err { color: var(--danger); }
 .pm-sel { width: auto; margin: 0; padding: 7px 12px; }
 .pm-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 16px; }
-.pm-stats .summary-card { justify-content: flex-start; }
-.pm-stats .value.pm-small { font-size: 28px; line-height: 47px; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-.pm-stats .pm-night { position: relative; z-index: 2; margin-top: 0; padding: 2px 10px; border-radius: 999px; background: rgba(255,255,255,.18); cursor: pointer; }
+/* کارت‌های گزارش استفاده: محتوا وسطِ کارت و هم‌تراز؛ «شیفت بامداد» در جای ثابت پایین کارت تا ارتفاع‌ها به‌هم نریزد */
+.pm-stats .summary-card { justify-content: center; gap: 4px; min-height: 118px; padding: 14px 14px 30px; }
+.pm-stats .summary-card .label { font-size: 12.5px; font-weight: 600; }
+.pm-stats .summary-card .value { font-size: 34px; line-height: 44px; }
+.pm-stats .value.pm-small { font-size: 26px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.pm-stats .pm-night { position: absolute; z-index: 2; bottom: 8px; left: 50%; transform: translateX(-50%); margin: 0; white-space: nowrap; font-size: 11px; padding: 2px 10px; border-radius: 999px; background: rgba(255,255,255,.18); cursor: pointer; }
 .pm-stats .pm-night:hover { background: rgba(255,255,255,.3); }
 .pm-bar-row { margin-bottom: 10px; }
 .pm-bar-h { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; color: var(--ink); }
@@ -6043,7 +6046,18 @@ window.APP_CONFIG = Object.freeze({
     pop.className = 'df-pop';
     pop.setAttribute('role', 'dialog');
     pop.setAttribute('aria-label', 'انتخاب تاریخ');
-    btn.parentNode.appendChild(pop);
+    // همیشه کنار همان دکمه (fixed روی صفحه)، مستقل از اینکه دکمه داخل چه قابی است؛ اگر پایین جا نبود، بالای دکمه
+    pop.style.cssText = 'position:fixed;top:0;left:0;visibility:hidden';
+    document.body.appendChild(pop);
+    const place = () => {
+      pop.style.visibility = '';
+      const r = btn.getBoundingClientRect(), w = pop.offsetWidth || 292, h = pop.offsetHeight || 330;
+      let left = r.right - w; // راست‌چین با لبه‌ی راست دکمه
+      left = Math.max(8, Math.min(left, innerWidth - w - 8));
+      let top = r.bottom + 6;
+      if (top + h > innerHeight - 8 && r.top - h - 6 >= 8) top = r.top - h - 6;
+      Object.assign(pop.style, { position: 'fixed', insetInlineStart: 'auto', right: 'auto', left: `${Math.round(left)}px`, top: `${Math.round(Math.max(8, top))}px`, zIndex: 10000 });
+    };
     btn.setAttribute('aria-expanded', 'true');
     const chev = (pts) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="${pts}"/></svg>`;
     const render = () => {
@@ -6071,7 +6085,8 @@ window.APP_CONFIG = Object.freeze({
         </div>`;
     };
     render();
-    (pop.querySelector('.df-day.sel') || pop.querySelector('.df-day:not([disabled])') || pop).focus();
+    place();
+    (pop.querySelector('.df-day.sel') || pop.querySelector('.df-day:not([disabled])') || pop).focus({ preventScroll: true });
     const outside = (e) => { if (!pop.contains(e.target) && !btn.contains(e.target)) jdpClose(); };
     const onKey = (e) => { if (e.key === 'Escape') { jdpClose(); btn.focus(); } };
     pop.addEventListener('change', (e) => {
@@ -6095,11 +6110,16 @@ window.APP_CONFIG = Object.freeze({
     });
     document.addEventListener('mousedown', outside);
     document.addEventListener('keydown', onKey);
+    place();
+    window.addEventListener('scroll', place, true);
+    window.addEventListener('resize', place);
     jdpClose = () => {
       pop.remove();
       btn.setAttribute('aria-expanded', 'false');
       document.removeEventListener('mousedown', outside);
       document.removeEventListener('keydown', onKey);
+      window.removeEventListener('scroll', place, true);
+      window.removeEventListener('resize', place);
       jdpClose = null;
     };
   }
