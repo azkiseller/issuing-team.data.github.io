@@ -2756,15 +2756,32 @@ window.APP_CONFIG = Object.freeze({
   // ---------------------------------------------------------------
   // شروع برنامه بعد از لاگین
   // ---------------------------------------------------------------
-  async function boot() {
+  // فقط یک بار و یکی‌یکی: اگر وسط باز شدن (مثلاً تازه کردن نشست روی اینترنت کند) دوباره ورود زده شود،
+  // همان اجرای قبلی ادامه پیدا می‌کند و منو / سربرگ دوبار ساخته نمی‌شوند
+  let bootRun = null;
+  function boot() {
+    if (state.profile) return Promise.resolve();
+    if (!bootRun) bootRun = bootOnce().finally(() => { bootRun = null; });
+    return bootRun;
+  }
+  async function bootOnce() {
     const { data: sessionData } = await sb.auth.getSession();
-    if (!sessionData.session) return;
+    if (!sessionData.session) {
+      $('app-screen').hidden = true;
+      $('login-screen').hidden = false;
+      return;
+    }
 
     $('login-screen').hidden = true;
     $('app-screen').hidden = false;
     showSkeleton();
 
     const userId = sessionData.session.user.id;
+    // دسترسی‌های ویژه (ادمین، ویرایش قالب پیام) هم‌زمان با پروفایل خوانده می‌شوند، نه پشت سر هم
+    const flagsP = Promise.all([
+      sb.rpc('am_i_admin').then((r) => r.data === true, () => false),
+      sb.rpc('pm_am_editor').then((r) => r.data === true, () => false),
+    ]);
     // قطعی لحظه‌ای شبکه (مثلاً عوض شدن VPN) جواب بدون کد می‌دهد؛ چند بار با فاصله دوباره امتحان می‌شود
     let profile = null, error = null;
     for (let attempt = 1; attempt <= 3; attempt++) {
@@ -2795,14 +2812,11 @@ window.APP_CONFIG = Object.freeze({
     }
 
     normRole(profile);
-    // ادمین داشبورد (ریست رمز همه) جدا از نقش ذخیره می‌شود؛ نقشش همان سرپرست است
-    if (profile.role === 'supervisor') {
-      try { const { data: adm } = await sb.rpc('am_i_admin'); if (adm === true) profile.realRole = 'admin'; } catch (e) { /* بدون آن، دسترسی سرپرست کامل می‌ماند */ }
-    }
-    // سرگروه‌هایی که اجازه‌ی ویرایش قالب‌های «پیام آماده» را دارند (فهرست در پایگاه داده)
-    if (profile.role === 'team_lead') {
-      try { const { data: ed } = await sb.rpc('pm_am_editor'); profile.pmEditor = ed === true; } catch (e) { profile.pmEditor = false; }
-    }
+    // ادمین داشبورد (ریست رمز همه) جدا از نقش ذخیره می‌شود؛ نقشش همان سرپرست است.
+    // سرگروه‌هایی که اجازه‌ی ویرایش قالب‌های «پیام آماده» را دارند (فهرست در پایگاه داده).
+    const [isAdm, isEd] = await flagsP;
+    if (profile.role === 'supervisor' && isAdm) profile.realRole = 'admin';
+    if (profile.role === 'team_lead') profile.pmEditor = isEd;
     state.profile = profile;
     state.viewerRole = profile.role;
     // برای اپراتور، سرگروه مستقیمش هم خوانده می‌شه (برای «گروه ... · سرگروه: ...» در هدر).
@@ -3019,13 +3033,13 @@ window.APP_CONFIG = Object.freeze({
       ident.className = 'top-ident';
       ident.id = 'top-ident';
       const pick = (id) => userBox.querySelector(`#${id}`); // userBox هنوز در صفحه نیست؛ getElementById پیدایش نمی‌کند
-      ident.append(pick('user-name'), pick('user-role'));
+      ident.append(...[pick('user-name'), pick('user-role')].filter(Boolean));
       const note = $('sync-note');
       note.parentNode.insertBefore(ident, note);
       note.hidden = true;
       const keep = document.createElement('div');
       keep.hidden = true; // آواتار و «گروه/سرگروه» (برای کدهای دیگر) پنهان نگه داشته می‌شوند
-      keep.append(pick('user-avatar'), pick('user-group-info'));
+      keep.append(...[pick('user-avatar'), pick('user-group-info')].filter(Boolean));
       ident.appendChild(keep);
       userBox.textContent = '';
       userBox.appendChild(acts);
@@ -8145,7 +8159,14 @@ parent.postMessage({__sm:1,op:'download',name:a.download,type:b.type||'',data:t}
     if (row) { e.preventDefault(); toggleRow(row); }
   });
 
-  // اگر قبلاً لاگین بوده، مستقیم وارد شو
+  // اگر قبلاً لاگین بوده، مستقیم وارد شو؛ تا نشست بررسی شود فرم ورود نشان داده نمی‌شود (پیام «در حال به‌روزرسانی» به‌جایش)
+  try {
+    if (Object.keys(localStorage).some((k) => /^sb-.*-auth-token$/.test(k))) {
+      $('login-screen').hidden = true;
+      $('app-screen').hidden = false;
+      showSkeleton();
+    }
+  } catch (e) { /* بدون دسترسی به حافظه: همان فرم ورود */ }
   boot();
 })();
 
