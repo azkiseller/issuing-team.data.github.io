@@ -5353,7 +5353,7 @@ window.APP_CONFIG = Object.freeze({
     if (!root || !state.profile) return;
     const isLead = state.profile.role === 'team_lead';
     const isOp = state.profile.role === 'operator';
-    const [{ data, error }, tr] = await Promise.all([
+    const [{ data, error }, tr, oldTr] = await Promise.all([
       fetchBugs(),
       // سرگروه: باگ‌های Training اعضای تیمش | کاربر صدور: باگ‌های Training خودش (RLS)
       (isLead || isOp) ? sb.from('training_bugs')
@@ -5361,8 +5361,17 @@ window.APP_CONFIG = Object.freeze({
         .eq('period_start_sort', Number(CURRENT_PERIOD.startSort))
         .order('created_at', { ascending: false })
         .limit(1000) : Promise.resolve({ data: [] }),
+      // سرگروه: باگ‌های در انتظار تاییدِ دوره‌های قبل (تا وقتی تصمیم نگرفته، همیشه نمایش داده می‌شود)
+      isLead ? sb.from('training_bugs')
+        .select(TB_COLS)
+        .eq('status', 'pending')
+        .lt('period_start_sort', Number(CURRENT_PERIOD.startSort))
+        .order('period_start_sort', { ascending: false })
+        .order('created_at', { ascending: false })
+        .limit(1000) : Promise.resolve({ data: [] }),
     ]);
     if (tr && tr.error) console.error('training_bugs query failed', tr.error);
+    if (oldTr && oldTr.error) console.error('training_bugs (old pending) query failed', oldTr.error);
     const live = $('bugs-root');
     if (!live) return;
     if (error) {
@@ -5379,8 +5388,9 @@ window.APP_CONFIG = Object.freeze({
       if (isLead) {
         // کارتابل: اگر باگ در انتظار تایید هست بالای صفحه، وگرنه پایین
         const trRows = (tr && tr.data) || [];
+        const oldPending = (oldTr && oldTr.data) || [];
         state.leadTrainingBugs = trRows;
-        live.insertAdjacentHTML(trRows.some((r) => r.status === 'pending') ? 'afterbegin' : 'beforeend', trainingBugsForLeadHtml(trRows));
+        live.insertAdjacentHTML((trRows.some((r) => r.status === 'pending') || oldPending.length) ? 'afterbegin' : 'beforeend', trainingBugsForLeadHtml(trRows, oldPending));
         bindLeadTrainingReview(live);
       }
     }
@@ -6659,7 +6669,32 @@ window.APP_CONFIG = Object.freeze({
     if (h && !window.getSelection().toString()) h.classList.toggle('open');
   });
   // سرگروه: کارتابل باگ‌های Training اعضای تیمش (تایید / عدم تایید)
-  function trainingBugsForLeadHtml(rows) {
+  function trainingBugsForLeadHtml(rows, oldPending = []) {
+    // دوره‌ی قبل: برچسب «ماه» از روی شروع دوره (۲۱ام) ساخته می‌شود؛ ماه پایان دوره = ماه شروع + ۱
+    const periodLabel = (p) => `${PERSIAN_MONTHS[(Math.floor(Number(p) / 100) % 100) % 12]} ماه`;
+    const oldBody = oldPending.map((r) => `
+      <tr class="tb-pending-row">
+        <td><span class="tbs-chip pending">${esc(periodLabel(r.period_start_sort))}</span></td>
+        <td>${esc(faDigits(r.bug_date_jalali))}</td>
+        <td class="nm">${esc((state.profileById[r.operator_id] && state.profileById[r.operator_id].full_name) || '—')}</td>
+        <td><span class="tb-chip ${esc(r.bug_type)}">${esc(tbLabel(r.bug_type))}</span></td>
+        <td class="num tb-amount">${rial(r.amount)}</td>
+        <td class="bug-order">${esc(r.order_number || '—')}${tbDupHtml(r)}</td>
+        <td>${esc(r.company || '—')}</td>
+        <td><div class="bug-hint ${r.description ? '' : 'empty'}">${r.description ? esc(r.description) : '—'}</div></td>
+        <td>${esc(tbReporter(r))}</td>
+        <td>${tbStatusHtml(r)}<div class="tbs-acts tbs-inline">
+          <button type="button" class="mg-btn tbs-ok" data-tbreview="approved" data-id="${esc(r.id)}">تایید</button>
+          <button type="button" class="mg-btn tbs-no" data-tbreview="rejected" data-id="${esc(r.id)}">عدم تایید</button>
+        </div></td>
+      </tr>`).join('');
+    const oldSection = oldPending.length ? `
+      <div class="bug-sub">باگ‌های در انتظار تایید از دوره‌های قبل <span class="tbs-chip pending">${formatNum(oldPending.length)} در انتظار تایید شما</span></div>
+      <div class="panel perf-wrap">
+        <table class="perf-table bug-table tb-table">
+          <thead><tr><th>دوره</th><th>تاریخ</th><th>کارشناس</th><th>نوع</th><th class="num">مبلغ</th><th class="num">شماره سفارش</th><th>شرکت</th><th>توضیحات</th><th>ثبت‌کننده</th><th>وضعیت</th></tr></thead>
+          <tbody>${oldBody}</tbody></table>
+      </div>` : '';
     const nameOf = (id) => (state.profileById[id] && state.profileById[id].full_name) || '—';
     const counted = rows.filter(tbCounted);
     const total = counted.reduce((s, r) => s + (Number(r.amount) || 0), 0);
@@ -6685,6 +6720,7 @@ window.APP_CONFIG = Object.freeze({
       </tr>`).join('');
     return `
       <div class="lead-tb" id="lead-tb">
+      ${oldSection}
       <div class="bug-sub">کارتابل باگ‌های Training <span class="mg-count">${formatNum(rows.length)} باگ · جمع ${rial(total)}</span>
         ${pending ? `<span class="tbs-chip pending">${formatNum(pending)} در انتظار تایید شما</span>` : ''}</div>
       ${counts ? `<div class="tb-counts">${counts}</div>` : ''}
