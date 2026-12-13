@@ -1886,6 +1886,10 @@ td.kd-day { white-space: nowrap; text-align: right !important; padding-inline: 1
 td.kd-day b { font-weight: 700; }
 td.kd-day small { display: block; font-size: 11px; color: var(--ink-faint); font-variant-numeric: tabular-nums; margin-top: 1px; }
 .kd-today-tag { display: inline-block; margin-inline-start: 6px; padding: 0 8px; border-radius: 999px; font-size: 10.5px; font-weight: 700; color: #fff; background: linear-gradient(135deg, var(--accent), var(--accent-deep)); vertical-align: 1px; }
+#kd-period, #kd-xlsx { height: 44px; box-sizing: border-box; margin: 0; }
+#kd-period { width: auto; min-width: 150px; }
+#kd-xlsx { padding: 0 22px; font-size: 13.5px; border-radius: var(--radius-sm); display: inline-flex; align-items: center; justify-content: center; }
+.tbx-xlsx { align-self: center; height: 40px; padding: 0 18px; font-size: 13px; border-radius: var(--radius-sm); }
 .kd-now { display: inline-block; margin-inline-start: 10px; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; color: var(--accent-strong); background: var(--accent-soft); }
 
 /* سرتیتر گروه منو: فلش باز / بسته */
@@ -5392,6 +5396,10 @@ window.APP_CONFIG = Object.freeze({
         state.leadTrainingBugs = trRows;
         live.insertAdjacentHTML((trRows.some((r) => r.status === 'pending') || oldPending.length) ? 'afterbegin' : 'beforeend', trainingBugsForLeadHtml(trRows, oldPending));
         bindLeadTrainingReview(live);
+        const xb = $('lead-tb-xlsx');
+        if (xb) xb.addEventListener('click', () => exportTrainingBugsXlsx([...oldPending, ...trRows], {
+          nameOf: (id) => (state.profileById[id] && state.profileById[id].full_name) || '—',
+          teamOf: () => `تیم ${state.profile.full_name || ''}`, fileLabel: CURRENT_PERIOD.label }));
       }
     }
   }
@@ -6234,6 +6242,39 @@ window.APP_CONFIG = Object.freeze({
   const tbDupHtml = (r) => (r.duplicate_of ? ' <span class="tbs-dup" title="برای همین شماره سفارش قبلاً باگ ثبت شده است">تکراری</span>' : '');
   const tbReporter = (r) => r.reporter_name || (r.reported_by && state.profileById[r.reported_by] && state.profileById[r.reported_by].full_name) || (r.reported_by && state.tbReporters && state.tbReporters[r.reported_by]) || '—';
   const tbLabel = (t) => (TB_TYPES.find((x) => x.id === t) || { label: t }).label;
+  // برچسب دوره از روی شروع دوره (۲۱ام): ماه پایان دوره = ماه شروع + ۱
+  const tbPeriodLabel = (p) => (p ? `${PERSIAN_MONTHS[(Math.floor(Number(p) / 100) % 100) % 12]} ماه` : '—');
+  // خروجی اکسل باگ‌های Training (هر لیستی که کاربر الان می‌بیند)
+  function exportTrainingBugsXlsx(rows, { nameOf, teamOf, fileLabel }) {
+    if (!rows.length) { toast('باگی برای خروجی وجود ندارد.'); return; }
+    const H = (v) => ({ v, s: 1 });
+    const head = ['دوره', 'تاریخ باگ', 'کارشناس', 'تیم', 'نوع باگ', 'مبلغ (ریال)', 'شماره سفارش', 'شرکت بیمه', 'توضیحات', 'ثبت‌کننده', 'زمان ثبت', 'وضعیت', 'بررسی‌کننده', 'علت'].map(H);
+    const sorted = rows.slice().sort((a, b) => (Number(b.period_start_sort) - Number(a.period_start_sort)) || (Number(b.bug_date_sort) - Number(a.bug_date_sort)));
+    const body = sorted.map((r) => [
+      tbPeriodLabel(r.period_start_sort), String(r.bug_date_jalali || ''), nameOf(r.operator_id), teamOf(r.operator_id), tbLabel(r.bug_type),
+      { v: Number(r.amount) || 0, s: 2 }, String(r.order_number || ''), r.company || '', r.description || '', tbReporter(r), jalaliStamp(r.created_at),
+      (TB_STATUS[r.status || 'pending'] || TB_STATUS.pending).label, r.reviewer_name || '', r.review_note || '',
+    ]);
+    const counted = sorted.filter(tbCounted);
+    const total = counted.reduce((t, r) => t + (Number(r.amount) || 0), 0);
+    const sum = [[H('شاخص'), H('مقدار')],
+      ['تعداد کل باگ‌ها', { v: sorted.length, s: 2 }],
+      ['در انتظار تایید', { v: sorted.filter((r) => (r.status || 'pending') === 'pending').length, s: 2 }],
+      ['تاییدشده', { v: sorted.filter((r) => r.status === 'approved').length, s: 2 }],
+      ['تایید نشده', { v: sorted.filter((r) => r.status === 'rejected').length, s: 2 }],
+      ['جمع مبلغ (بدون باگ‌های تایید نشده، ریال)', { v: total, s: 2 }],
+      ...TB_TYPES.map((t) => [`تعداد ${t.label} (بدون تایید نشده)`, { v: counted.filter((r) => r.bug_type === t.id).length, s: 2 }]),
+      [], [`گرفته‌شده در ${jLabel(TODAY)}`]];
+    const blob = buildXlsx([
+      { name: 'باگ‌های Training', rows: [head, ...body], widths: [12, 14, 22, 22, 16, 16, 16, 18, 40, 20, 20, 22, 20, 30] },
+      { name: 'خلاصه', rows: sum, widths: [40, 16] },
+    ]);
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `باگ-های-Training-${String(fileLabel || '').replace(/[\\/:*?"<>|\s]+/g, '-')}-${jLabel(TODAY).replace(/\//g, '-')}.xlsx`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  }
   const digitsOnly = (v) => toEnDigits(v).replace(/[^\d]/g, '');
   const rial = (n) => (n == null ? '—' : `${formatNum(n)} ریال`);
   async function loadTrainingBugs() {
@@ -6319,7 +6360,7 @@ window.APP_CONFIG = Object.freeze({
           <td class="bug-order">${esc(r.order_number || '—')}${tbDupHtml(r)}</td>
           <td class="tbx-when">${jalaliStamp(r.created_at)}<small class="tbx-sub">تاریخ باگ: ${esc(faDigits(r.bug_date_jalali || '—'))}</small></td>
           <td>${esc(tbReporter(r))}</td>
-          <td>${tbStatusHtml(r)}${!l && isSupView ? `<div class="tbs-acts tbs-inline">
+          <td>${tbStatusHtml(r)}${isAdmin() || (!l && isSupView) ? `<div class="tbs-acts tbs-inline">
             ${r.status !== 'approved' ? `<button type="button" class="mg-btn tbs-ok" data-tbreview="approved" data-id="${esc(r.id)}">تایید</button>` : ''}
             ${r.status !== 'rejected' ? `<button type="button" class="mg-btn tbs-no" data-tbreview="rejected" data-id="${esc(r.id)}">عدم تایید</button>` : ''}</div>` : ''}</td>
           <td><div class="bug-hint ${r.description ? '' : 'empty'}">${r.description ? esc(r.description) : '—'}</div></td>
@@ -6351,6 +6392,7 @@ window.APP_CONFIG = Object.freeze({
             <option value="">همه‌ی وضعیت‌ها</option>
             ${Object.entries(TB_STATUS).map(([k, v]) => `<option value="${k}"${k === f.status ? ' selected' : ''}>${v.label}</option>`).join('')}
           </select>
+          <button type="button" class="mg-btn mg-primary tbx-xlsx" id="tbp-xlsx">خروجی اکسل</button>
           <select class="tree-search" id="tbp-lead" aria-label="تیم">
             <option value="">همه‌ی تیم‌ها</option>
             ${leads.map((l) => `<option value="${esc(l.id)}"${l.id === f.lead ? ' selected' : ''}>تیم ${esc(l.full_name || '—')}</option>`).join('')}
@@ -6373,6 +6415,8 @@ window.APP_CONFIG = Object.freeze({
     // سرپرست: تایید / رد باگ کارشناس‌های بدون سرگروه
     bindLeadTrainingReview(live, async () => { await loadAllTrainingBugs(); await renderTrainingBugsPage(); });
     $('tbp-lead').addEventListener('change', (e) => { f.lead = e.target.value; renderTrainingBugsPage(); });
+    $('tbp-xlsx').addEventListener('click', () => exportTrainingBugsXlsx(rows, {
+      nameOf: opName, teamOf: (id) => { const l = leadOf(id); return l ? `تیم ${l.full_name || ''}` : 'بدون سرگروه'; }, fileLabel: 'همه-دوره‌ها' }));
     // کلیک روی سرستون مبلغ: زیاد به کم ← کم به زیاد ← برگشت به جدیدترین
     const ab = $('tbp-amount');
     if (ab) ab.addEventListener('click', () => { f.sort = f.sort === 'desc' ? 'asc' : f.sort === 'asc' ? '' : 'desc'; renderTrainingBugsPage(); });
@@ -6670,8 +6714,7 @@ window.APP_CONFIG = Object.freeze({
   });
   // سرگروه: کارتابل باگ‌های Training اعضای تیمش (تایید / عدم تایید)
   function trainingBugsForLeadHtml(rows, oldPending = []) {
-    // دوره‌ی قبل: برچسب «ماه» از روی شروع دوره (۲۱ام) ساخته می‌شود؛ ماه پایان دوره = ماه شروع + ۱
-    const periodLabel = (p) => `${PERSIAN_MONTHS[(Math.floor(Number(p) / 100) % 100) % 12]} ماه`;
+    const periodLabel = tbPeriodLabel;
     const oldBody = oldPending.map((r) => `
       <tr class="tb-pending-row">
         <td><span class="tbs-chip pending">${esc(periodLabel(r.period_start_sort))}</span></td>
@@ -6722,7 +6765,8 @@ window.APP_CONFIG = Object.freeze({
       <div class="lead-tb" id="lead-tb">
       ${oldSection}
       <div class="bug-sub">کارتابل باگ‌های Training <span class="mg-count">${formatNum(rows.length)} باگ · جمع ${rial(total)}</span>
-        ${pending ? `<span class="tbs-chip pending">${formatNum(pending)} در انتظار تایید شما</span>` : ''}</div>
+        ${pending ? `<span class="tbs-chip pending">${formatNum(pending)} در انتظار تایید شما</span>` : ''}
+        <button type="button" class="mg-btn mg-primary" id="lead-tb-xlsx" style="margin-inline-start:8px">خروجی اکسل</button></div>
       ${counts ? `<div class="tb-counts">${counts}</div>` : ''}
       <div class="panel perf-wrap">
         ${body ? `<table class="perf-table bug-table tb-table">
